@@ -2,6 +2,7 @@ import {
   users,
   chatSessions,
   messages,
+  therapists,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -9,6 +10,8 @@ import {
   type Message,
   type InsertMessage,
   type ChatSessionWithMessages,
+  type Therapist,
+  type InsertTherapist,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -31,6 +34,9 @@ export interface IStorage {
   // Message operations
   addMessage(message: InsertMessage): Promise<Message>;
   getSessionMessages(sessionId: string): Promise<Message[]>;
+  
+  // Therapist operations
+  registerTherapist(therapist: InsertTherapist): Promise<Therapist>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -178,6 +184,15 @@ export class DatabaseStorage implements IStorage {
       .from(messages)
       .where(eq(messages.sessionId, sessionId))
       .orderBy(messages.createdAt);
+  }
+
+  // Therapist operations
+  async registerTherapist(therapistData: InsertTherapist): Promise<Therapist> {
+    const [therapist] = await db
+      .insert(therapists)
+      .values(therapistData)
+      .returning();
+    return therapist;
   }
 }
 

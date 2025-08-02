@@ -81,6 +81,19 @@ export default function TherapistChat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [(session as any)?.messages]);
 
+  // Poll for real-time updates
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const interval = setInterval(() => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/chat/sessions", sessionId]
+      });
+    }, 3000); // Poll every 3 seconds
+
+    return () => clearInterval(interval);
+  }, [sessionId, queryClient]);
+
   const handleSendMessage = (content: string) => {
     if (!content.trim()) return;
     sendMessageMutation.mutate(content);

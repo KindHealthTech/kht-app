@@ -13,7 +13,7 @@ export interface TherapeuticResponse {
 
 export async function generateTherapeuticResponse(
   userMessage: string,
-  conversationHistory: Array<{ role: "user" | "assistant"; content: string }>
+  conversationHistory: Array<{ role: "user" | "assistant" | "therapist"; content: string }>
 ): Promise<TherapeuticResponse> {
   try {
     const systemPrompt = `You are a compassionate AI therapeutic assistant for Kind Health. You provide supportive, empathetic responses to help users process their emotions and thoughts. 
@@ -38,9 +38,15 @@ Respond with JSON in this format:
   "suggestedResources": ["optional array of helpful resources"]
 }`;
 
+    // Filter and convert therapist messages to assistant role for OpenAI
+    const processedHistory = conversationHistory.slice(-10).map(msg => ({
+      role: msg.role === "therapist" ? "assistant" as const : msg.role as "user" | "assistant",
+      content: msg.role === "therapist" ? `[Therapist: ${msg.content}]` : msg.content
+    }));
+
     const messages = [
       { role: "system" as const, content: systemPrompt },
-      ...conversationHistory.slice(-10), // Keep last 10 messages for context
+      ...processedHistory,
       { role: "user" as const, content: userMessage }
     ];
 

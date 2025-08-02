@@ -104,6 +104,20 @@ export const inviteTherapistSchema = z.object({
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// Therapist table for registration
+export const therapists = pgTable("therapists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  email: varchar("email").unique(),
+  credentials: varchar("credentials"),
+  sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "cascade" }),
+  registeredAt: timestamp("registered_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type Therapist = typeof therapists.$inferSelect;
+export type InsertTherapist = typeof therapists.$inferInsert;
 export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;

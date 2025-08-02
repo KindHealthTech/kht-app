@@ -1,17 +1,39 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Heart, UserCheck, AlertCircle } from "lucide-react";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Heart, UserCheck, AlertCircle, Loader2 } from "lucide-react";
+
+const therapistRegistrationSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Valid email is required"),
+  credentials: z.string().min(10, "Please provide your professional credentials"),
+});
+
+type TherapistRegistrationForm = z.infer<typeof therapistRegistrationSchema>;
 
 export default function TherapistJoin() {
   const { token } = useParams();
   const [, setLocation] = useLocation();
-  const [therapistName, setTherapistName] = useState("");
   const { toast } = useToast();
+  const [step, setStep] = useState<'verify' | 'register' | 'joining'>('verify');
+
+  const form = useForm<TherapistRegistrationForm>({
+    resolver: zodResolver(therapistRegistrationSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      credentials: "",
+    },
+  });
 
   // Validate invite token
   const { data: inviteData, isLoading, error } = useQuery({
@@ -20,13 +42,13 @@ export default function TherapistJoin() {
     retry: false,
   });
 
-  // Join session mutation
+  // Register and join session mutation
   const joinMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (formData: TherapistRegistrationForm) => {
       const response = await fetch(`/api/join/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ therapistName }),
+        body: JSON.stringify(formData),
       });
       if (!response.ok) {
         throw new Error("Failed to join session");
@@ -36,7 +58,7 @@ export default function TherapistJoin() {
     onSuccess: (data) => {
       localStorage.setItem("therapist_session", JSON.stringify({
         sessionId: data.sessionId,
-        therapistName,
+        therapistName: form.getValues("name"),
         token,
       }));
       setLocation(`/therapist-chat/${data.sessionId}`);
@@ -44,57 +66,64 @@ export default function TherapistJoin() {
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to join the session. Please check the link and try again.",
+        description: "Failed to join session. Please try again.",
         variant: "destructive",
       });
+      setStep('register');
     },
   });
 
-  const handleJoin = () => {
-    if (!therapistName.trim()) {
-      toast({
-        title: "Name Required",
-        description: "Please enter your name to join the session",
-        variant: "destructive",
-      });
-      return;
+  useEffect(() => {
+    if (inviteData && !error) {
+      setStep('register');
     }
-    joinMutation.mutate();
+  }, [inviteData, error]);
+
+  const handleSubmit = (data: TherapistRegistrationForm) => {
+    setStep('joining');
+    joinMutation.mutate(data);
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen gradient-bg flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
-            <Heart className="w-6 h-6 text-white" />
-          </div>
-          <p className="text-neutral-600">Validating invite...</p>
-        </div>
+      <div className="min-h-screen bg-gradient-to-br from-primary/5 to-secondary/5 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="p-6 text-center">
+            <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary mb-4" />
+            <p className="text-neutral-600">Verifying invitation...</p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   if (error || !inviteData) {
     return (
-      <div className="min-h-screen gradient-bg flex items-center justify-center p-4">
-        <Card className="w-full max-w-md border-neutral-200">
+      <div className="min-h-screen bg-gradient-to-br from-primary/5 to-secondary/5 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <AlertCircle className="w-6 h-6 text-red-500" />
-            </div>
-            <CardTitle className="text-lg text-neutral-800">Invalid Invite</CardTitle>
+            <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
+            <CardTitle className="text-xl text-neutral-800">
+              Invalid Invitation
+            </CardTitle>
           </CardHeader>
-          <CardContent className="text-center space-y-4">
-            <p className="text-neutral-600">
-              This invite link is invalid or has expired. Please ask the patient for a new invite link.
+          <CardContent>
+            <p className="text-neutral-600 text-center mb-4">
+              This invitation link is invalid or has expired. Please contact the patient for a new invitation.
             </p>
-            <Button 
-              onClick={() => setLocation("/")}
-              className="bg-primary hover:bg-primary/90 text-white rounded-2xl"
-            >
-              Go to Kind Health
-            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (step === 'joining') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary/5 to-secondary/5 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="p-6 text-center">
+            <Loader2 className="w-8 h-8 animate-spin mx-auto text-secondary mb-4" />
+            <p className="text-neutral-600">Joining session...</p>
           </CardContent>
         </Card>
       </div>
@@ -102,15 +131,17 @@ export default function TherapistJoin() {
   }
 
   return (
-    <div className="min-h-screen gradient-bg flex items-center justify-center p-4">
-      <Card className="w-full max-w-md border-neutral-200">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 to-secondary/5 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="w-12 h-12 bg-gradient-to-br from-secondary to-primary rounded-full flex items-center justify-center mx-auto mb-3">
-            <UserCheck className="w-6 h-6 text-white" />
+          <div className="w-16 h-16 bg-gradient-to-br from-secondary to-accent rounded-full flex items-center justify-center mx-auto mb-4">
+            <UserCheck className="w-8 h-8 text-white" />
           </div>
-          <CardTitle className="text-lg text-neutral-800">Join Therapy Session</CardTitle>
-          <p className="text-sm text-neutral-600">
-            You've been invited to join a patient's therapy session
+          <CardTitle className="text-2xl text-neutral-800">
+            Join Therapy Session
+          </CardTitle>
+          <p className="text-neutral-600 mt-2">
+            Please provide your professional information to join this session
           </p>
         </CardHeader>
         
@@ -120,33 +151,73 @@ export default function TherapistJoin() {
             <p className="font-medium text-neutral-800">{(inviteData as any)?.title || "Chat Session"}</p>
             <p className="text-xs text-neutral-500 mt-1">Patient: Anonymous</p>
           </div>
-          
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-neutral-700">Your Name</label>
-            <Input
-              type="text"
-              placeholder="Enter your professional name"
-              value={therapistName}
-              onChange={(e) => setTherapistName(e.target.value)}
-              className="rounded-2xl border-neutral-200 focus:border-primary"
-            />
-            <p className="text-xs text-neutral-500">
-              This name will be visible to the patient during the session
-            </p>
-          </div>
-          
-          <Button
-            onClick={handleJoin}
-            disabled={joinMutation.isPending || !therapistName.trim()}
-            className="w-full bg-primary hover:bg-primary/90 text-white rounded-2xl"
-          >
-            {joinMutation.isPending ? "Joining..." : "Join Session"}
-          </Button>
-          
-          <div className="text-center">
-            <p className="text-xs text-neutral-500">
-              By joining, you agree to provide professional, ethical therapeutic support
-            </p>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Dr. Jane Smith" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Professional Email</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="doctor@clinic.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="credentials"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Credentials & License</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Licensed Clinical Social Worker (LCSW), License #12345, 8 years experience in cognitive behavioral therapy..."
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <Button 
+                type="submit" 
+                className="w-full bg-gradient-to-r from-secondary to-accent hover:from-secondary/90 hover:to-accent/90"
+                disabled={joinMutation.isPending}
+              >
+                {joinMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Joining Session...
+                  </>
+                ) : (
+                  "Join Session"
+                )}
+              </Button>
+            </form>
+          </Form>
+
+          <div className="text-xs text-neutral-500 text-center mt-4">
+            By joining, you agree to maintain patient confidentiality and follow professional standards.
           </div>
         </CardContent>
       </Card>

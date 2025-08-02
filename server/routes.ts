@@ -189,8 +189,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/join/:token', async (req, res) => {
     try {
       const token = req.params.token;
-      const { therapistName } = z.object({ 
-        therapistName: z.string().min(1, "Therapist name is required") 
+      const { name, email, credentials } = z.object({ 
+        name: z.string().min(1, "Therapist name is required"),
+        email: z.string().email().optional(),
+        credentials: z.string().optional(),
       }).parse(req.body);
       
       const session = await storage.joinAsTherapist(token);
@@ -198,10 +200,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Invalid or expired invite link" });
       }
 
+      // Register therapist
+      await storage.registerTherapist({
+        name,
+        email,
+        credentials,
+        sessionId: session.id,
+      });
+
       // Add a system message about therapist joining
       await storage.addMessage({
         sessionId: session.id,
-        content: `${therapistName} (Professional Therapist) has joined the conversation. You now have access to professional mental health support.`,
+        content: `${name} (Professional Therapist) has joined the conversation. You now have access to professional mental health support.`,
         role: "assistant",
         senderName: "System",
       });
@@ -209,7 +219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         sessionId: session.id,
         message: "Successfully joined chat session",
-        therapistName
+        therapistName: name
       });
     } catch (error) {
       console.error("Error joining session:", error);
