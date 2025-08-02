@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
-import { insertChatSessionSchema, insertMessageSchema } from "@shared/schema";
+import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -134,6 +134,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error("Error sending message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Therapist invitation routes
+  app.post('/api/chat/sessions/:id/invite', isAuthenticated, async (req: any, res) => {
+    try {
+      const sessionId = req.params.id;
+      const userId = req.user.claims.sub;
+      
+      // Verify session belongs to user
+      const session = await storage.getChatSession(sessionId, userId);
+      if (!session) {
+        return res.status(404).json({ message: "Chat session not found" });
+      }
+
+      const token = await storage.generateInviteToken(sessionId, userId);
+      const inviteLink = `${req.protocol}://${req.hostname}/join/${token}`;
+      
+      res.json({ 
+        inviteToken: token,
+        inviteLink,
+        message: "Invite link generated successfully"
+      });
+    } catch (error) {
+      console.error("Error generating invite:", error);
+      res.status(500).json({ message: "Failed to generate invite" });
+    }
+  });
+
+  app.get('/api/join/:token', async (req, res) => {
+    try {
+      const token = req.params.token;
+      
+      const session = await storage.getChatSessionByToken(token);
+      if (!session) {
+        return res.status(404).json({ message: "Invalid or expired invite link" });
+      }
+
+      res.json({
+        sessionId: session.id,
+        title: session.title || "Chat Session",
+        patientName: "Patient", // We'll keep patient anonymous
+        isActive: session.isTherapistActive === "pending",
+        message: "Valid invite found"
+      });
+    } catch (error) {
+      console.error("Error validating invite:", error);
+      res.status(500).json({ message: "Failed to validate invite" });
+    }
+  });
+
+  app.post('/api/join/:token', async (req, res) => {
+    try {
+      const token = req.params.token;
+      const { therapistName } = z.object({ 
+        therapistName: z.string().min(1, "Therapist name is required") 
+      }).parse(req.body);
+      
+      const session = await storage.joinAsTherapist(token);
+      if (!session) {
+        return res.status(404).json({ message: "Invalid or expired invite link" });
+      }
+
+      // Add a system message about therapist joining
+      await storage.addMessage({
+        sessionId: session.id,
+        content: `${therapistName} (Professional Therapist) has joined the conversation. You now have access to professional mental health support.`,
+        role: "assistant",
+        senderName: "System",
+      });
+
+      res.json({
+        sessionId: session.id,
+        message: "Successfully joined chat session",
+        therapistName
+      });
+    } catch (error) {
+      console.error("Error joining session:", error);
+      res.status(500).json({ message: "Failed to join session" });
+    }
+  });
+
+  // Therapist message route (accessible with token)
+  app.post('/api/therapist/sessions/:sessionId/messages', async (req, res) => {
+    try {
+      const sessionId = req.params.sessionId;
+      const { content, therapistName, token } = z.object({ 
+        content: z.string(),
+        therapistName: z.string(),
+        token: z.string()
+      }).parse(req.body);
+      
+      // Verify token has access to this session
+      const session = await storage.getChatSessionByToken(token);
+      if (!session || session.id !== sessionId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const message = await storage.addMessage({
+        sessionId,
+        content,
+        role: "therapist",
+        senderName: therapistName,
+      });
+
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending therapist message:", error);
       res.status(500).json({ message: "Failed to send message" });
     }
   });

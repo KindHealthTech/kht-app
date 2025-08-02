@@ -6,10 +6,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Heart, Settings, User, History, ArrowLeft } from "lucide-react";
+import { Heart, Settings, User, History, ArrowLeft, UserPlus } from "lucide-react";
 import ChatMessage from "@/components/ChatMessage";
 import MessageInput from "@/components/MessageInput";
 import TypingIndicator from "@/components/TypingIndicator";
+import InviteTherapist from "@/components/InviteTherapist";
 import type { ChatSessionWithMessages, Message } from "@shared/schema";
 
 export default function Chat() {
@@ -19,6 +20,7 @@ export default function Chat() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isTyping, setIsTyping] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Redirect if not authenticated
@@ -173,6 +175,15 @@ export default function Chat() {
             <Button
               variant="ghost"
               size="sm"
+              onClick={() => setShowInviteModal(true)}
+              className="p-2 text-neutral-500 hover:text-secondary"
+              disabled={!sessionId}
+            >
+              <UserPlus className="w-5 h-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={navigateToHistory}
               className="p-2 text-neutral-500 hover:text-primary"
             >
@@ -198,10 +209,18 @@ export default function Chat() {
               <Heart className="w-5 h-5 text-white" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-medium text-neutral-700">AI Therapist Available</p>
-              <p className="text-xs text-neutral-500">Ready to support you anytime</p>
+              <p className="text-sm font-medium text-neutral-700">
+                {session?.isTherapistActive === "active" ? "Professional Therapist Available" : "AI Therapist Available"}
+              </p>
+              <p className="text-xs text-neutral-500">
+                {session?.isTherapistActive === "active" 
+                  ? "Real therapist has joined your session" 
+                  : "Ready to support you anytime"}
+              </p>
             </div>
-            <div className="w-3 h-3 bg-secondary rounded-full animate-pulse"></div>
+            <div className={`w-3 h-3 ${
+              session?.isTherapistActive === "active" ? "bg-secondary" : "bg-primary"
+            } rounded-full animate-pulse`}></div>
           </div>
         </div>
 
@@ -241,6 +260,14 @@ export default function Chat() {
           onSendMessage={handleSendMessage}
           disabled={sendMessageMutation.isPending || !sessionId}
         />
+
+        {/* Invite Therapist Modal */}
+        {showInviteModal && sessionId && (
+          <InviteTherapist
+            sessionId={sessionId}
+            onClose={() => setShowInviteModal(false)}
+          />
+        )}
       </div>
     </div>
   );

@@ -17,10 +17,10 @@ The client-side is built with React and TypeScript, utilizing a component-based 
 - **Styling**: Tailwind CSS for utility-first styling with custom design system variables
 - **UI Components**: Radix UI primitives with shadcn/ui component library for accessible, customizable components
 - **State Management**: TanStack Query (React Query) for server state management and caching
-- **Routing**: Wouter for lightweight client-side routing
+- **Routing**: Wouter for lightweight client-side routing with therapist-specific routes
 - **Build Tool**: Vite for fast development and optimized production builds
 
-The frontend follows a mobile-first responsive design approach with a focus on accessibility and user experience. The design system includes custom color variables for the Kind Health brand (primary blues, secondary greens, and neutral grays).
+The frontend follows a mobile-first responsive design approach with a focus on accessibility and user experience. The design system includes custom color variables for the Kind Health brand (primary blues, secondary greens, and neutral grays). The app now supports dual interfaces: one for patients and another for therapists joining sessions.
 
 ### Backend Architecture
 The server-side implements a RESTful API using Express.js with TypeScript:
@@ -38,10 +38,10 @@ The database schema supports the core functionality with four main tables:
 
 - **Users**: Stores user profile information (email, name, profile image) for Replit Auth integration
 - **Sessions**: PostgreSQL session storage for authentication state
-- **Chat Sessions**: Individual therapy conversation sessions linked to users
-- **Messages**: Individual messages within chat sessions with role-based classification (user/assistant)
+- **Chat Sessions**: Individual therapy conversation sessions linked to users, with therapist invitation features including invite tokens, join timestamps, and therapist status tracking
+- **Messages**: Individual messages within chat sessions with role-based classification (user/assistant/therapist) and sender identification for therapist messages
 
-The schema uses UUID primary keys and proper foreign key relationships with cascade deletion for data integrity.
+The schema uses UUID primary keys and proper foreign key relationships with cascade deletion for data integrity. New therapist invitation system allows secure sharing of chat sessions via unique tokens.
 
 ### AI Integration
 The application integrates with OpenAI's GPT-4o model for therapeutic conversations:
@@ -68,6 +68,21 @@ The application is optimized for Replit deployment with development-friendly too
 - **Error Handling**: Comprehensive error boundaries and logging for debugging
 
 The architecture supports both development and production environments with appropriate optimizations for each.
+
+## Key Features
+
+### Core Therapeutic Support
+- **AI-Powered Chat**: Compassionate therapeutic conversations using OpenAI GPT-4o
+- **24/7 Availability**: Always-available AI therapy assistant for immediate support
+- **Crisis Detection**: Automatic detection of emergency situations with appropriate responses
+- **Session Management**: Persistent chat sessions with conversation history
+
+### Therapist Invitation System
+- **Secure Link Sharing**: Generate unique, secure invite links for therapist access
+- **Token-Based Access**: Therapists join sessions using secure tokens without requiring accounts
+- **Professional Interface**: Dedicated therapist chat interface with professional prompts
+- **Real-Time Integration**: Seamless transition between AI and human therapist support
+- **Privacy Protection**: Patient anonymity maintained while allowing professional support
 
 ## External Dependencies
 

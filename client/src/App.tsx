@@ -8,6 +8,8 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Chat from "@/pages/chat";
 import History from "@/pages/history";
+import TherapistJoin from "@/pages/therapist-join";
+import TherapistChat from "@/pages/therapist-chat";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -23,6 +25,8 @@ function Router() {
           <Route path="/history" component={History} />
         </>
       )}
+      <Route path="/join/:token" component={TherapistJoin} />
+      <Route path="/therapist-chat/:sessionId" component={TherapistChat} />
       <Route component={NotFound} />
     </Switch>
   );

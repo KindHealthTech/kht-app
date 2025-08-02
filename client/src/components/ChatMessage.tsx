@@ -9,11 +9,14 @@ interface ChatMessageProps {
 
 export default function ChatMessage({ message, isFirst }: ChatMessageProps) {
   const isUser = message.role === "user";
+  const isTherapist = message.role === "therapist";
 
   return (
     <div className={`flex items-start space-x-3 message-animation ${isUser ? "justify-end" : ""}`}>
       {!isUser && (
-        <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center flex-shrink-0">
+        <div className={`w-8 h-8 bg-gradient-to-br ${
+          isTherapist ? "from-secondary to-accent" : "from-primary to-secondary"
+        } rounded-full flex items-center justify-center flex-shrink-0`}>
           <Heart className="w-3 h-3 text-white" />
         </div>
       )}
@@ -23,6 +26,8 @@ export default function ChatMessage({ message, isFirst }: ChatMessageProps) {
           className={`rounded-2xl px-4 py-3 max-w-xs shadow-sm ${
             isUser
               ? "bg-primary text-white rounded-tr-sm"
+              : isTherapist
+              ? "bg-secondary/10 text-neutral-700 rounded-tl-sm border border-secondary/20"
               : "bg-neutral-50 text-neutral-700 rounded-tl-sm"
           }`}
         >
@@ -33,7 +38,10 @@ export default function ChatMessage({ message, isFirst }: ChatMessageProps) {
         
         {!isUser && (
           <p className="text-xs text-neutral-400 mt-1 ml-2">
-            AI Therapist • {formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}
+            {isTherapist 
+              ? `${message.senderName || "Therapist"} • ${formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}`
+              : `AI Therapist • ${formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}`
+            }
           </p>
         )}
       </div>

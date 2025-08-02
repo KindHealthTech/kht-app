@@ -39,6 +39,10 @@ export const chatSessions = pgTable("chat_sessions", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: varchar("title"),
+  inviteToken: varchar("invite_token").unique(),
+  therapistInvited: timestamp("therapist_invited"),
+  therapistJoined: timestamp("therapist_joined"),
+  isTherapistActive: varchar("is_therapist_active", { enum: ["pending", "active", "left"] }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -48,7 +52,8 @@ export const messages = pgTable("messages", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   sessionId: uuid("session_id").notNull().references(() => chatSessions.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
-  role: varchar("role", { enum: ["user", "assistant"] }).notNull(),
+  role: varchar("role", { enum: ["user", "assistant", "therapist"] }).notNull(),
+  senderName: varchar("sender_name"), // For therapist messages
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -91,6 +96,11 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
   createdAt: true,
 });
 
+export const inviteTherapistSchema = z.object({
+  therapistName: z.string().min(1, "Therapist name is required"),
+  therapistEmail: z.string().email("Valid email is required").optional(),
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -103,3 +113,5 @@ export type Message = typeof messages.$inferSelect;
 export type ChatSessionWithMessages = ChatSession & {
   messages: Message[];
 };
+
+export type InviteTherapist = z.infer<typeof inviteTherapistSchema>;

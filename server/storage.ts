@@ -21,8 +21,12 @@ export interface IStorage {
   // Chat session operations
   createChatSession(session: InsertChatSession): Promise<ChatSession>;
   getChatSession(id: string, userId: string): Promise<ChatSessionWithMessages | undefined>;
+  getChatSessionByToken(token: string): Promise<ChatSessionWithMessages | undefined>;
   getUserChatSessions(userId: string): Promise<ChatSession[]>;
   updateChatSessionTitle(id: string, userId: string, title: string): Promise<void>;
+  generateInviteToken(sessionId: string, userId: string): Promise<string>;
+  joinAsTherapist(token: string): Promise<ChatSession | undefined>;
+  updateTherapistStatus(sessionId: string, status: "pending" | "active" | "left"): Promise<void>;
   
   // Message operations
   addMessage(message: InsertMessage): Promise<Message>;
@@ -80,6 +84,26 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getChatSessionByToken(token: string): Promise<ChatSessionWithMessages | undefined> {
+    const [session] = await db
+      .select()
+      .from(chatSessions)
+      .where(eq(chatSessions.inviteToken, token));
+    
+    if (!session) return undefined;
+
+    const sessionMessages = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.sessionId, session.id))
+      .orderBy(messages.createdAt);
+
+    return {
+      ...session,
+      messages: sessionMessages,
+    };
+  }
+
   async getUserChatSessions(userId: string): Promise<ChatSession[]> {
     return await db
       .select()
@@ -93,6 +117,43 @@ export class DatabaseStorage implements IStorage {
       .update(chatSessions)
       .set({ title, updatedAt: new Date() })
       .where(and(eq(chatSessions.id, id), eq(chatSessions.userId, userId)));
+  }
+
+  async generateInviteToken(sessionId: string, userId: string): Promise<string> {
+    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    
+    await db
+      .update(chatSessions)
+      .set({ 
+        inviteToken: token, 
+        therapistInvited: new Date(), 
+        isTherapistActive: "pending",
+        updatedAt: new Date() 
+      })
+      .where(and(eq(chatSessions.id, sessionId), eq(chatSessions.userId, userId)));
+    
+    return token;
+  }
+
+  async joinAsTherapist(token: string): Promise<ChatSession | undefined> {
+    const [session] = await db
+      .update(chatSessions)
+      .set({ 
+        therapistJoined: new Date(), 
+        isTherapistActive: "active",
+        updatedAt: new Date() 
+      })
+      .where(eq(chatSessions.inviteToken, token))
+      .returning();
+    
+    return session;
+  }
+
+  async updateTherapistStatus(sessionId: string, status: "pending" | "active" | "left"): Promise<void> {
+    await db
+      .update(chatSessions)
+      .set({ isTherapistActive: status, updatedAt: new Date() })
+      .where(eq(chatSessions.id, sessionId));
   }
 
   // Message operations
