@@ -167,17 +167,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/join/:token', async (req, res) => {
     try {
       const token = req.params.token;
+      console.log("Looking up session with token:", token);
       
       const session = await storage.getChatSessionByToken(token);
+      console.log("Found session:", session ? session.id : "not found");
+      
       if (!session) {
-        return res.status(404).json({ message: "Invalid or expired invite link" });
+        return res.status(404).json({ message: "Session not found or invalid invite link" });
       }
+
+      // Fetch session with messages for therapist view
+      const sessionWithMessages = await storage.getChatSession(session.id, session.userId);
 
       res.json({
         sessionId: session.id,
         title: session.title || "Chat Session",
-        patientName: "Patient", // We'll keep patient anonymous
-        isActive: session.isTherapistActive === "pending",
+        patientName: "Patient", // Keep patient anonymous
+        isActive: session.isTherapistActive !== "left",
+        messages: sessionWithMessages?.messages || [],
         message: "Valid invite found"
       });
     } catch (error) {
@@ -195,18 +202,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         credentials: z.string().optional(),
       }).parse(req.body);
       
-      const session = await storage.joinAsTherapist(token);
-      if (!session) {
-        return res.status(404).json({ message: "Invalid or expired invite link" });
+      // First check if session exists
+      const existingSession = await storage.getChatSessionByToken(token);
+      if (!existingSession) {
+        return res.status(404).json({ message: "Session not found or invalid invite link" });
       }
 
-      // Register therapist
-      await storage.registerTherapist({
-        name,
-        email,
-        credentials,
-        sessionId: session.id,
-      });
+      // Update session to mark therapist as joined
+      const session = await storage.joinAsTherapist(token);
+      if (!session) {
+        return res.status(500).json({ message: "Failed to join session" });
+      }
+
+      // Register therapist if email provided
+      if (email) {
+        try {
+          await storage.registerTherapist({
+            name,
+            email,
+            licenseNumber: credentials,
+            specialty: "General",
+          });
+        } catch (error: any) {
+          // If therapist already exists, it's fine - they can still join
+          if (error.code !== '23505') {
+            throw error;
+          }
+        }
+      }
 
       // Add a system message about therapist joining
       await storage.addMessage({

@@ -110,10 +110,10 @@ export const therapists = pgTable("therapists", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   email: varchar("email").unique(),
-  credentials: varchar("credentials"),
-  sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "cascade" }),
-  registeredAt: timestamp("registered_at").defaultNow(),
+  licenseNumber: varchar("license_number"),
+  specialty: varchar("specialty"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export type Therapist = typeof therapists.$inferSelect;

@@ -202,6 +202,31 @@ export class DatabaseStorage implements IStorage {
       .where(eq(chatSessions.inviteToken, token));
     return session;
   }
+
+  async getTherapistByEmail(email: string): Promise<Therapist | undefined> {
+    const [therapist] = await db
+      .select()
+      .from(therapists)
+      .where(eq(therapists.email, email));
+    return therapist;
+  }
+
+  async upsertTherapist(therapistData: InsertTherapist): Promise<Therapist> {
+    const [therapist] = await db
+      .insert(therapists)
+      .values(therapistData)
+      .onConflictDoUpdate({
+        target: therapists.email,
+        set: {
+          name: therapistData.name,
+          licenseNumber: therapistData.licenseNumber,
+          specialty: therapistData.specialty,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return therapist;
+  }
 }
 
 export const storage = new DatabaseStorage();
