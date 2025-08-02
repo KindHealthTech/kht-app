@@ -194,6 +194,14 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return therapist;
   }
+
+  async getChatSessionByToken(token: string): Promise<ChatSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(chatSessions)
+      .where(eq(chatSessions.inviteToken, token));
+    return session;
+  }
 }
 
 export const storage = new DatabaseStorage();

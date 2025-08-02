@@ -88,7 +88,9 @@ export default function Chat() {
     },
     onSuccess: (data) => {
       setIsTyping(false);
+      // Immediately refetch to show messages instantly
       queryClient.invalidateQueries({ queryKey: ["/api/chat/sessions", sessionId] });
+      queryClient.refetchQueries({ queryKey: ["/api/chat/sessions", sessionId] });
       
       if (data.emergencyDetected) {
         toast({
@@ -119,9 +121,12 @@ export default function Chat() {
     },
   });
 
-  // Auto-scroll to bottom
+  // Auto-scroll to bottom with better timing
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const timer = setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+    return () => clearTimeout(timer);
   }, [session?.messages, isTyping]);
 
   // Poll for real-time updates

@@ -65,7 +65,9 @@ export default function TherapistChat() {
       return response.json();
     },
     onSuccess: () => {
+      // Immediately refetch to show message instantly
       queryClient.invalidateQueries({ queryKey: ["/api/join", therapistData?.token] });
+      queryClient.refetchQueries({ queryKey: ["/api/join", therapistData?.token] });
     },
     onError: () => {
       toast({
@@ -76,9 +78,12 @@ export default function TherapistChat() {
     },
   });
 
-  // Auto-scroll to bottom
+  // Auto-scroll to bottom with better timing
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const timer = setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+    return () => clearTimeout(timer);
   }, [(session as any)?.messages]);
 
   // Poll for real-time updates

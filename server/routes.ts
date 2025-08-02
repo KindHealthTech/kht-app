@@ -257,6 +257,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Therapist messaging endpoint
+  app.post('/api/therapist/sessions/:sessionId/messages', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { content, therapistName, token } = req.body;
+
+      // Verify therapist token
+      const session = await storage.getChatSessionByToken(token);
+      if (!session || session.id !== sessionId) {
+        return res.status(403).json({ message: "Invalid therapist token" });
+      }
+
+      // Add therapist message
+      const message = await storage.addMessage({
+        sessionId,
+        content,
+        role: "therapist",
+        senderName: therapistName,
+      });
+
+      res.json({ message, success: true });
+    } catch (error) {
+      console.error("Error sending therapist message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
