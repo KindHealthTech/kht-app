@@ -383,6 +383,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Profile management routes
+  app.get('/api/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getUserProfile(userId);
+      res.json(profile || { bio: "", preferences: "" });
+    } catch (error) {
+      console.error("Error fetching profile:", error);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
+  app.put('/api/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { firstName, lastName, bio, preferences } = z.object({
+        firstName: z.string().optional(),
+        lastName: z.string().optional(),
+        bio: z.string().optional(),
+        preferences: z.string().optional(),
+      }).parse(req.body);
+
+      // Update user basic info if provided
+      if (firstName !== undefined || lastName !== undefined) {
+        await storage.updateUser(userId, { firstName, lastName });
+      }
+
+      // Upsert profile data
+      const profile = await storage.upsertUserProfile({
+        userId,
+        bio: bio || "",
+        preferences: preferences || "",
+      });
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // Therapist profile routes
+  app.get('/api/therapist/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getTherapistProfile(userId);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching therapist profile:", error);
+      res.status(500).json({ message: "Failed to fetch therapist profile" });
+    }
+  });
+
+  app.put('/api/therapist/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, email, licenseNumber, specialty, bio, availability } = z.object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        licenseNumber: z.string().min(1),
+        specialty: z.string().optional(),
+        bio: z.string().optional(),
+        availability: z.record(z.object({
+          available: z.boolean(),
+          startTime: z.string(),
+          endTime: z.string(),
+        })).optional(),
+      }).parse(req.body);
+
+      const profile = await storage.upsertTherapistProfile({
+        userId,
+        name,
+        email,
+        licenseNumber,
+        specialty: specialty || "",
+        bio: bio || "",
+        availability,
+      });
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating therapist profile:", error);
+      res.status(500).json({ message: "Failed to update therapist profile" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

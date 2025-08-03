@@ -10,6 +10,7 @@ import Register from "@/pages/register";
 import Login from "@/pages/login";
 import Chat from "@/pages/chat";
 import History from "@/pages/history";
+import Profile from "@/pages/profile";
 import TherapistJoin from "@/pages/therapist-join";
 import TherapistChat from "@/pages/therapist-chat";
 
@@ -29,6 +30,7 @@ function Router() {
           <Route path="/" component={Chat} />
           <Route path="/chat/:sessionId?" component={Chat} />
           <Route path="/history" component={History} />
+          <Route path="/profile" component={Profile} />
         </>
       )}
       <Route path="/join/:token" component={TherapistJoin} />

@@ -111,7 +111,32 @@ export const inviteTherapistSchema = z.object({
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 
-// Therapist table for registration
+// User profiles table
+export const userProfiles = pgTable("user_profiles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  bio: text("bio"),
+  preferences: text("preferences"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Therapist profiles table  
+export const therapistProfiles = pgTable("therapist_profiles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  licenseNumber: varchar("license_number", { length: 100 }).notNull(),
+  specialty: varchar("specialty", { length: 255 }),
+  bio: text("bio"),
+  availability: jsonb("availability"),
+  isVerified: boolean("is_verified").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Therapist table for registration (keeping for backward compatibility)
 export const therapists = pgTable("therapists", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
@@ -124,6 +149,10 @@ export const therapists = pgTable("therapists", {
 
 export type Therapist = typeof therapists.$inferSelect;
 export type InsertTherapist = typeof therapists.$inferInsert;
+export type UserProfile = typeof userProfiles.$inferSelect;
+export type InsertUserProfile = typeof userProfiles.$inferInsert;
+export type TherapistProfile = typeof therapistProfiles.$inferSelect;
+export type InsertTherapistProfile = typeof therapistProfiles.$inferInsert;
 export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;

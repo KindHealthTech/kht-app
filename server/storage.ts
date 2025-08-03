@@ -3,6 +3,8 @@ import {
   chatSessions,
   messages,
   therapists,
+  userProfiles,
+  therapistProfiles,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -12,6 +14,10 @@ import {
   type ChatSessionWithMessages,
   type Therapist,
   type InsertTherapist,
+  type UserProfile,
+  type InsertUserProfile,
+  type TherapistProfile,
+  type InsertTherapistProfile,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -37,6 +43,13 @@ export interface IStorage {
   
   // Therapist operations
   registerTherapist(therapist: InsertTherapist): Promise<Therapist>;
+  
+  // Profile operations
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  updateUser(userId: string, data: Partial<UpsertUser>): Promise<User>;
+  getTherapistProfile(userId: string): Promise<TherapistProfile | undefined>;
+  upsertTherapistProfile(profile: InsertTherapistProfile): Promise<TherapistProfile>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -243,6 +256,68 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return therapist;
+  }
+
+  // Profile operations
+  async getUserProfile(userId: string): Promise<UserProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId));
+    return profile;
+  }
+
+  async upsertUserProfile(profileData: InsertUserProfile): Promise<UserProfile> {
+    const [profile] = await db
+      .insert(userProfiles)
+      .values(profileData)
+      .onConflictDoUpdate({
+        target: userProfiles.userId,
+        set: {
+          bio: profileData.bio,
+          preferences: profileData.preferences,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return profile;
+  }
+
+  async updateUser(userId: string, data: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getTherapistProfile(userId: string): Promise<TherapistProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(therapistProfiles)
+      .where(eq(therapistProfiles.userId, userId));
+    return profile;
+  }
+
+  async upsertTherapistProfile(profileData: InsertTherapistProfile): Promise<TherapistProfile> {
+    const [profile] = await db
+      .insert(therapistProfiles)
+      .values(profileData)
+      .onConflictDoUpdate({
+        target: therapistProfiles.userId,
+        set: {
+          name: profileData.name,
+          email: profileData.email,
+          licenseNumber: profileData.licenseNumber,
+          specialty: profileData.specialty,
+          bio: profileData.bio,
+          availability: profileData.availability,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return profile;
   }
 }
 

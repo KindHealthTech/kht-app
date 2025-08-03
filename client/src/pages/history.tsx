@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Navigation } from "@/components/Navigation";
 import { Heart, ArrowLeft, MessageCircle, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import type { ChatSession } from "@shared/schema";
