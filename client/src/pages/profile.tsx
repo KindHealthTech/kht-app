@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { User, Settings, Heart, Save, ArrowLeft } from "lucide-react";
+import { User, Settings, Heart, Save, ArrowLeft, Briefcase } from "lucide-react";
 import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -245,6 +245,25 @@ export default function Profile() {
 
             {/* Personal Profile Tab */}
             <TabsContent value="personal" className="space-y-4 mt-4">
+              {/* Become a Therapist CTA */}
+              <div className="bg-gradient-to-r from-secondary/10 to-primary/10 p-4 rounded-lg border border-secondary/20">
+                <div className="flex items-center space-x-3 mb-2">
+                  <div className="w-8 h-8 bg-gradient-to-br from-secondary to-primary rounded-full flex items-center justify-center">
+                    <Briefcase className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-neutral-800">Make a Living</h3>
+                    <p className="text-sm text-neutral-600">Start earning as a therapist on Kind Health</p>
+                  </div>
+                </div>
+                <Link href="/therapist-onboarding">
+                  <Button className="w-full bg-gradient-to-r from-secondary to-primary hover:opacity-90 text-white">
+                    <Briefcase className="w-4 h-4 mr-2" />
+                    Become a Therapist
+                  </Button>
+                </Link>
+              </div>
+
               <div>
                 <h3 className="font-semibold text-neutral-800 mb-3">Personal Information</h3>
                 <form onSubmit={handleProfileSubmit} className="space-y-4">
