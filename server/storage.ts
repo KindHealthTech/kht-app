@@ -478,6 +478,48 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return analytics;
   }
+
+  // Therapist profile management
+  async getTherapistProfile(userId: string): Promise<TherapistProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(therapistProfiles)
+      .where(eq(therapistProfiles.userId, userId));
+    return profile;
+  }
+
+  async updateTherapistProfile(userId: string, data: Partial<TherapistProfile>): Promise<TherapistProfile> {
+    const [profile] = await db
+      .update(therapistProfiles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(therapistProfiles.userId, userId))
+      .returning();
+    return profile;
+  }
+
+  async updateTherapistSchedule(userId: string, schedule: any): Promise<TherapistProfile> {
+    const [profile] = await db
+      .update(therapistProfiles)
+      .set({ 
+        preferredSchedule: JSON.stringify(schedule),
+        updatedAt: new Date() 
+      })
+      .where(eq(therapistProfiles.userId, userId))
+      .returning();
+    return profile;
+  }
+
+  async updateTherapistBanking(userId: string, bankingInfo: any): Promise<TherapistProfile> {
+    const [profile] = await db
+      .update(therapistProfiles)
+      .set({ 
+        bankingInfo: JSON.stringify(bankingInfo),
+        updatedAt: new Date() 
+      })
+      .where(eq(therapistProfiles.userId, userId))
+      .returning();
+    return profile;
+  }
 }
 
 export const storage = new DatabaseStorage();

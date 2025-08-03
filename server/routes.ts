@@ -583,6 +583,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Therapist profile management routes
+  app.get("/api/therapist/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getTherapistProfile(userId);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching therapist profile:", error);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
+  app.put("/api/therapist/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const updateData = req.body;
+      
+      const profile = await storage.updateTherapistProfile(userId, updateData);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating therapist profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  app.put("/api/therapist/schedule", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { schedule } = req.body;
+      
+      const profile = await storage.updateTherapistSchedule(userId, schedule);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating therapist schedule:", error);
+      res.status(500).json({ message: "Failed to update schedule" });
+    }
+  });
+
+  app.put("/api/therapist/banking", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { bankingInfo } = req.body;
+      
+      const profile = await storage.updateTherapistBanking(userId, bankingInfo);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating therapist banking:", error);
+      res.status(500).json({ message: "Failed to update banking info" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

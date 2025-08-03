@@ -4,8 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { 
   Heart, 
   ArrowLeft, 
@@ -17,7 +21,12 @@ import {
   AlertTriangle,
   CheckCircle,
   Eye,
-  Activity
+  Activity,
+  User,
+  Save,
+  Calendar,
+  CreditCard,
+  Settings
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { isUnauthorizedError } from "@/lib/authUtils";
@@ -63,6 +72,33 @@ export default function TherapistAdmin() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedSession, setSelectedSession] = useState<SessionData | null>(null);
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    hourlyRate: "75.00",
+    weeklyHours: "40",
+    bio: "",
+    specializations: "",
+    address: "",
+    taxId: "",
+  });
+  const [scheduleForm, setScheduleForm] = useState({
+    monday: { start: "09:00", end: "17:00", available: true },
+    tuesday: { start: "09:00", end: "17:00", available: true },
+    wednesday: { start: "09:00", end: "17:00", available: true },
+    thursday: { start: "09:00", end: "17:00", available: true },
+    friday: { start: "09:00", end: "17:00", available: true },
+    saturday: { start: "09:00", end: "17:00", available: false },
+    sunday: { start: "09:00", end: "17:00", available: false },
+  });
+  const [bankingForm, setBankingForm] = useState({
+    accountNumber: "",
+    routingNumber: "",
+    bankName: "",
+    accountHolderName: "",
+    accountType: "checking",
+  });
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -93,6 +129,13 @@ export default function TherapistAdmin() {
     enabled: isAuthenticated,
   });
 
+  // Fetch therapist profile
+  const { data: therapistProfile, isLoading: profileLoading } = useQuery({
+    queryKey: ["/api/therapist/profile"],
+    retry: false,
+    enabled: isAuthenticated,
+  });
+
   // Fetch session messages when a session is selected
   const { data: sessionMessages } = useQuery({
     queryKey: ["/api/therapist/admin/session", selectedSession?.id, "messages"],
@@ -113,6 +156,145 @@ export default function TherapistAdmin() {
       }, 1000);
     }
   }, [sessionsError, toast, setLocation]);
+
+  // Load profile data into form
+  useEffect(() => {
+    if (therapistProfile) {
+      setProfileForm({
+        name: therapistProfile.name || "",
+        email: therapistProfile.email || "",
+        phone: therapistProfile.phone || "",
+        hourlyRate: therapistProfile.hourlyRate || "75.00",
+        weeklyHours: therapistProfile.weeklyHours || "40",
+        bio: therapistProfile.bio || "",
+        specializations: therapistProfile.specialty || "",
+        address: therapistProfile.address || "",
+        taxId: therapistProfile.taxId || "",
+      });
+
+      if (therapistProfile.preferredSchedule) {
+        try {
+          setScheduleForm(JSON.parse(therapistProfile.preferredSchedule));
+        } catch (e) {
+          // Keep default schedule if parsing fails
+        }
+      }
+
+      if (therapistProfile.bankingInfo) {
+        try {
+          setBankingForm(JSON.parse(therapistProfile.bankingInfo));
+        } catch (e) {
+          // Keep default banking form if parsing fails
+        }
+      }
+    }
+  }, [therapistProfile]);
+
+  // Mutations for updating profile data
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("PUT", "/api/therapist/profile", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapist/profile"] });
+      toast({
+        title: "Profile Updated",
+        description: "Your profile has been successfully updated.",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Unauthorized",
+          description: "Please log in again.",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Update Failed",
+        description: "Failed to update profile. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateScheduleMutation = useMutation({
+    mutationFn: async (schedule: any) => {
+      return apiRequest("PUT", "/api/therapist/schedule", { schedule });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapist/profile"] });
+      toast({
+        title: "Schedule Updated",
+        description: "Your schedule preferences have been saved.",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Unauthorized",
+          description: "Please log in again.",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Update Failed",
+        description: "Failed to update schedule. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateBankingMutation = useMutation({
+    mutationFn: async (bankingInfo: any) => {
+      return apiRequest("PUT", "/api/therapist/banking", { bankingInfo });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapist/profile"] });
+      toast({
+        title: "Banking Info Updated",
+        description: "Your banking information has been saved securely.",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Unauthorized",
+          description: "Please log in again.",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Update Failed",
+        description: "Failed to update banking information. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleProfileSave = () => {
+    updateProfileMutation.mutate(profileForm);
+  };
+
+  const handleScheduleSave = () => {
+    updateScheduleMutation.mutate(scheduleForm);
+  };
+
+  const handleBankingSave = () => {
+    updateBankingMutation.mutate(bankingForm);
+  };
 
   const formatCurrency = (amount: string | number) => {
     const num = typeof amount === 'string' ? parseFloat(amount) : amount;
@@ -147,7 +329,7 @@ export default function TherapistAdmin() {
     }
   };
 
-  if (isLoading || sessionsLoading || billingLoading) {
+  if (isLoading || sessionsLoading || billingLoading || profileLoading) {
     return (
       <div className="min-h-screen gradient-bg flex items-center justify-center">
         <div className="text-center">
@@ -196,10 +378,11 @@ export default function TherapistAdmin() {
         {/* Content */}
         <div className="p-6">
           <Tabs defaultValue="overview" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="sessions">Active Sessions</TabsTrigger>
               <TabsTrigger value="billing">Billing</TabsTrigger>
+              <TabsTrigger value="profile">Profile</TabsTrigger>
               <TabsTrigger value="analytics">Analytics</TabsTrigger>
             </TabsList>
 
@@ -468,6 +651,298 @@ export default function TherapistAdmin() {
                       </div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Profile Tab */}
+            <TabsContent value="profile" className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Personal Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <User className="w-5 h-5 mr-2" />
+                      Personal Information
+                    </CardTitle>
+                    <CardDescription>Update your basic profile information</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="name">Full Name</Label>
+                        <Input
+                          id="name"
+                          value={profileForm.name}
+                          onChange={(e) => setProfileForm(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Your full name"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="email">Email Address</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          value={profileForm.email}
+                          onChange={(e) => setProfileForm(prev => ({ ...prev, email: e.target.value }))}
+                          placeholder="your.email@example.com"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="phone">Phone Number</Label>
+                        <Input
+                          id="phone"
+                          value={profileForm.phone}
+                          onChange={(e) => setProfileForm(prev => ({ ...prev, phone: e.target.value }))}
+                          placeholder="+1 (555) 123-4567"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="taxId">Tax ID (SSN/EIN)</Label>
+                        <Input
+                          id="taxId"
+                          value={profileForm.taxId}
+                          onChange={(e) => setProfileForm(prev => ({ ...prev, taxId: e.target.value }))}
+                          placeholder="XXX-XX-XXXX"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="address">Address</Label>
+                      <Textarea
+                        id="address"
+                        value={profileForm.address}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, address: e.target.value }))}
+                        placeholder="Your address"
+                        rows={2}
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="bio">Professional Bio</Label>
+                      <Textarea
+                        id="bio"
+                        value={profileForm.bio}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, bio: e.target.value }))}
+                        placeholder="Tell patients about your background and approach..."
+                        rows={3}
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="specializations">Specializations</Label>
+                      <Textarea
+                        id="specializations"
+                        value={profileForm.specializations}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, specializations: e.target.value }))}
+                        placeholder="List your areas of expertise..."
+                        rows={2}
+                      />
+                    </div>
+
+                    <Button 
+                      onClick={handleProfileSave}
+                      disabled={updateProfileMutation.isPending}
+                      className="w-full"
+                    >
+                      <Save className="w-4 h-4 mr-2" />
+                      {updateProfileMutation.isPending ? "Saving..." : "Save Profile"}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Rate & Schedule Settings */}
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center">
+                        <DollarSign className="w-5 h-5 mr-2" />
+                        Rate & Hours
+                      </CardTitle>
+                      <CardDescription>Configure your billing preferences</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="hourlyRate">Hourly Rate ($)</Label>
+                          <Input
+                            id="hourlyRate"
+                            type="number"
+                            step="0.01"
+                            value={profileForm.hourlyRate}
+                            onChange={(e) => setProfileForm(prev => ({ ...prev, hourlyRate: e.target.value }))}
+                            placeholder="75.00"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="weeklyHours">Weekly Hours</Label>
+                          <Input
+                            id="weeklyHours"
+                            type="number"
+                            value={profileForm.weeklyHours}
+                            onChange={(e) => setProfileForm(prev => ({ ...prev, weeklyHours: e.target.value }))}
+                            placeholder="40"
+                          />
+                        </div>
+                      </div>
+
+                      <Button 
+                        onClick={handleProfileSave}
+                        disabled={updateProfileMutation.isPending}
+                        variant="outline"
+                        className="w-full"
+                      >
+                        <Save className="w-4 h-4 mr-2" />
+                        Update Rate & Hours
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center">
+                        <Calendar className="w-5 h-5 mr-2" />
+                        Schedule Preferences
+                      </CardTitle>
+                      <CardDescription>Set your availability for sessions</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {Object.entries(scheduleForm).map(([day, schedule]) => (
+                        <div key={day} className="flex items-center space-x-3">
+                          <div className="flex items-center space-x-2">
+                            <input
+                              type="checkbox"
+                              checked={schedule.available}
+                              onChange={(e) => setScheduleForm(prev => ({
+                                ...prev,
+                                [day]: { ...schedule, available: e.target.checked }
+                              }))}
+                              className="w-4 h-4"
+                            />
+                            <span className="w-20 text-sm font-medium capitalize">{day}</span>
+                          </div>
+                          {schedule.available && (
+                            <>
+                              <Input
+                                type="time"
+                                value={schedule.start}
+                                onChange={(e) => setScheduleForm(prev => ({
+                                  ...prev,
+                                  [day]: { ...schedule, start: e.target.value }
+                                }))}
+                                className="w-24"
+                              />
+                              <span className="text-neutral-500">to</span>
+                              <Input
+                                type="time"
+                                value={schedule.end}
+                                onChange={(e) => setScheduleForm(prev => ({
+                                  ...prev,
+                                  [day]: { ...schedule, end: e.target.value }
+                                }))}
+                                className="w-24"
+                              />
+                            </>
+                          )}
+                        </div>
+                      ))}
+
+                      <Button 
+                        onClick={handleScheduleSave}
+                        disabled={updateScheduleMutation.isPending}
+                        variant="outline"
+                        className="w-full"
+                      >
+                        <Calendar className="w-4 h-4 mr-2" />
+                        {updateScheduleMutation.isPending ? "Saving..." : "Save Schedule"}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+
+              {/* Banking Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <CreditCard className="w-5 h-5 mr-2" />
+                    Banking Information
+                  </CardTitle>
+                  <CardDescription>Secure banking details for payments (encrypted)</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <Label htmlFor="accountHolderName">Account Holder Name</Label>
+                      <Input
+                        id="accountHolderName"
+                        value={bankingForm.accountHolderName}
+                        onChange={(e) => setBankingForm(prev => ({ ...prev, accountHolderName: e.target.value }))}
+                        placeholder="Full name on account"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="bankName">Bank Name</Label>
+                      <Input
+                        id="bankName"
+                        value={bankingForm.bankName}
+                        onChange={(e) => setBankingForm(prev => ({ ...prev, bankName: e.target.value }))}
+                        placeholder="Your bank name"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="accountNumber">Account Number</Label>
+                      <Input
+                        id="accountNumber"
+                        type="password"
+                        value={bankingForm.accountNumber}
+                        onChange={(e) => setBankingForm(prev => ({ ...prev, accountNumber: e.target.value }))}
+                        placeholder="••••••••••••"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="routingNumber">Routing Number</Label>
+                      <Input
+                        id="routingNumber"
+                        value={bankingForm.routingNumber}
+                        onChange={(e) => setBankingForm(prev => ({ ...prev, routingNumber: e.target.value }))}
+                        placeholder="9-digit routing number"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <Label htmlFor="accountType">Account Type</Label>
+                    <select
+                      id="accountType"
+                      value={bankingForm.accountType}
+                      onChange={(e) => setBankingForm(prev => ({ ...prev, accountType: e.target.value }))}
+                      className="w-full p-2 border rounded-md"
+                    >
+                      <option value="checking">Checking</option>
+                      <option value="savings">Savings</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-md mb-4">
+                    <p className="text-sm text-yellow-800">
+                      <strong>Security Notice:</strong> All banking information is encrypted and stored securely. 
+                      This information is only used for processing your therapy session payments.
+                    </p>
+                  </div>
+
+                  <Button 
+                    onClick={handleBankingSave}
+                    disabled={updateBankingMutation.isPending}
+                    className="w-full"
+                  >
+                    <CreditCard className="w-4 h-4 mr-2" />
+                    {updateBankingMutation.isPending ? "Saving..." : "Save Banking Information"}
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>

@@ -195,6 +195,14 @@ export const therapistProfiles = pgTable("therapist_profiles", {
   bio: text("bio"),
   motivation: text("motivation"),
   availability: jsonb("availability"),
+  hourlyRate: varchar("hourly_rate").default("75.00"),
+  weeklyHours: varchar("weekly_hours").default("40"),
+  preferredSchedule: text("preferred_schedule"), // JSON string for schedule preferences
+  emergencyContact: text("emergency_contact"), // JSON string for emergency contact info
+  bankingInfo: text("banking_info"), // JSON string for payout information
+  taxId: varchar("tax_id"), // For tax purposes
+  phone: varchar("phone"),
+  address: text("address"),
   status: varchar("status", { enum: ["pending_review", "approved", "rejected"] }).default("pending_review"),
   isVerified: boolean("is_verified").default(false),
   createdAt: timestamp("created_at").defaultNow(),
