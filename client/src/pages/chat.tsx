@@ -203,9 +203,11 @@ export default function Chat() {
 
   return (
     <div className="min-h-screen gradient-bg">
-      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen relative">
-        {/* Header */}
-        <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between sticky top-0 z-10">
+      <Navigation />
+      
+      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen relative pt-20">
+        {/* Mobile Header for Invite Therapist */}
+        <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between sticky top-20 z-10">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
               <Heart className="w-4 h-4 text-white" />
@@ -224,24 +226,6 @@ export default function Chat() {
               disabled={!sessionId}
             >
               <UserPlus className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={navigateToHistory}
-              className="p-2 text-neutral-500 hover:text-primary"
-            >
-              <History className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleLogout}
-              className="p-2 text-neutral-500 hover:text-primary"
-            >
-              <div className="w-8 h-8 bg-gradient-to-br from-accent to-primary rounded-full flex items-center justify-center">
-                <User className="w-4 h-4 text-white" />
-              </div>
             </Button>
           </div>
         </header>
