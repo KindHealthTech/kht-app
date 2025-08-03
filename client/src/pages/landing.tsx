@@ -60,12 +60,21 @@ export default function Landing() {
 
         {/* CTA */}
         <div className="px-6 py-8">
-          <Button 
-            onClick={handleLogin}
-            className="w-full bg-primary hover:bg-primary/90 text-white py-3 text-lg rounded-2xl"
-          >
-            Start Your Journey
-          </Button>
+          <div className="space-y-3">
+            <Button 
+              onClick={handleLogin}
+              className="w-full bg-primary hover:bg-primary/90 text-white py-3 text-lg rounded-2xl"
+            >
+              Sign In with Replit
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={() => setLocation("/register")}
+              className="w-full border-2 border-primary text-primary hover:bg-primary hover:text-white py-3 text-lg rounded-2xl"
+            >
+              Create Account
+            </Button>
+          </div>
           
           <p className="text-xs text-neutral-500 text-center mt-4">
             By continuing, you agree to our terms of service and privacy policy.

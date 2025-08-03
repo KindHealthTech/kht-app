@@ -2,6 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSMS } from "./auth-utils";
+import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
 import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema } from "@shared/schema";
 import { z } from "zod";
@@ -304,6 +306,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error sending therapist message:", error);
       res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Email/Phone registration endpoint
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      const { firstName, lastName, email, phone, password, type } = z.object({
+        firstName: z.string().min(1),
+        lastName: z.string().min(1),
+        email: z.string().email().optional(),
+        phone: z.string().optional(),
+        password: z.string().min(8),
+        type: z.enum(["email", "phone"]),
+      }).parse(req.body);
+
+      // Check if user already exists
+      const identifier = type === "email" ? email : phone;
+      if (!identifier) {
+        return res.status(400).json({ message: `${type} is required` });
+      }
+
+      const existingUser = type === "email" 
+        ? await storage.getUserByEmail(identifier)
+        : await storage.getUserByPhone(identifier);
+
+      if (existingUser) {
+        return res.status(409).json({ message: `Account with this ${type} already exists` });
+      }
+
+      // Create user account
+      const userData = {
+        firstName,
+        lastName,
+        ...(type === "email" ? { email: identifier } : { phone: identifier }),
+        passwordHash: await hashPassword(password),
+        authType: type,
+        isVerified: false,
+      };
+
+      const user = await storage.createUserAccount(userData);
+
+      // Send verification (email or SMS)
+      if (type === "email") {
+        await sendVerificationEmail(user.email!, user.id);
+      } else {
+        await sendVerificationSMS(user.phone!, user.id);
+      }
+
+      res.json({ 
+        message: `Account created! Please check your ${type} for verification.`,
+        userId: user.id 
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  // Email/Phone login endpoint
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { identifier, password, type } = z.object({
+        identifier: z.string().min(1),
+        password: z.string().min(1),
+        type: z.enum(["email", "phone"]),
+      }).parse(req.body);
+
+      const user = type === "email" 
+        ? await storage.getUserByEmail(identifier)
+        : await storage.getUserByPhone(identifier);
+
+      if (!user || !await verifyPassword(password, user.passwordHash!)) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      if (!user.isVerified) {
+        return res.status(403).json({ message: "Please verify your account first" });
+      }
+
+      // Create session (we'll use simple session for now)
+      req.session.userId = user.id;
+      req.session.authenticated = true;
+
+      res.json({ 
+        message: "Login successful",
+        user: {
+          id: user.id,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          phone: user.phone,
+        }
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ message: "Login failed" });
     }
   });
 

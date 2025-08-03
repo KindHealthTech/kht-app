@@ -203,6 +203,31 @@ export class DatabaseStorage implements IStorage {
     return session;
   }
 
+  // Email/Phone registration methods
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+    return user;
+  }
+
+  async getUserByPhone(phone: string): Promise<User | undefined> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.phone, phone));
+    return user;
+  }
+
+  async createUserAccount(userData: any): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .returning();
+    return user;
+  }
+
   async getTherapistByEmail(email: string): Promise<Therapist | undefined> {
     const [therapist] = await db
       .select()
