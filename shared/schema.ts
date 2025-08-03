@@ -59,6 +59,7 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   role: varchar("role", { enum: ["user", "assistant", "therapist"] }).notNull(),
   senderName: varchar("sender_name"), // For therapist messages
+  imageData: text("image_data"), // Base64 encoded image data
   createdAt: timestamp("created_at").defaultNow(),
 });
 

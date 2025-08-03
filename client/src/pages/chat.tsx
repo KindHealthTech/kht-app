@@ -76,10 +76,11 @@ export default function Chat() {
 
   // Send message mutation
   const sendMessageMutation = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async (content: string, imageData?: string) => {
       if (!sessionId) throw new Error("No session ID");
       const response = await apiRequest("POST", `/api/chat/sessions/${sessionId}/messages`, {
         content,
+        imageData,
       });
       return response.json();
     },
@@ -121,13 +122,26 @@ export default function Chat() {
     },
   });
 
-  // Auto-scroll to bottom with better timing
+  // Auto-scroll to bottom with debouncing to prevent erratic movement
+  const [scrollTrigger, setScrollTrigger] = useState(0);
+  
+  useEffect(() => {
+    setScrollTrigger(prev => prev + 1);
+  }, [session?.messages?.length, isTyping]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ 
+          behavior: "smooth", 
+          block: "nearest",
+          inline: "nearest"
+        });
+      }
+    }, 300); // Increased debounce delay for smoother scrolling
+    
     return () => clearTimeout(timer);
-  }, [session?.messages, isTyping]);
+  }, [scrollTrigger]);
 
   // Poll for real-time updates
   useEffect(() => {
@@ -149,9 +163,20 @@ export default function Chat() {
     }
   }, [sessionId, isAuthenticated]);
 
-  const handleSendMessage = (content: string) => {
-    if (!content.trim()) return;
-    sendMessageMutation.mutate(content);
+  const handleSendMessage = (content: string, imageFile?: File) => {
+    if (!content.trim() && !imageFile) return;
+    
+    if (imageFile) {
+      // For now, show the image as base64 until we implement proper upload
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64Image = reader.result as string;
+        sendMessageMutation.mutate(content || "📸 Image shared", base64Image);
+      };
+      reader.readAsDataURL(imageFile);
+    } else {
+      sendMessageMutation.mutate(content);
+    }
   };
 
   const handleLogout = () => {

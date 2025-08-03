@@ -31,6 +31,16 @@ export default function ChatMessage({ message, isFirst }: ChatMessageProps) {
               : "bg-neutral-50 text-neutral-700 rounded-tl-sm"
           }`}
         >
+          {message.imageData && (
+            <div className="mb-2">
+              <img 
+                src={message.imageData} 
+                alt="Shared image" 
+                className="max-w-full max-h-48 rounded-lg object-cover"
+                loading="lazy"
+              />
+            </div>
+          )}
           <p className="text-sm leading-relaxed whitespace-pre-wrap">
             {message.content}
           </p>
@@ -39,8 +49,8 @@ export default function ChatMessage({ message, isFirst }: ChatMessageProps) {
         {!isUser && (
           <p className="text-xs text-neutral-400 mt-1 ml-2">
             {isTherapist 
-              ? `${message.senderName || "Therapist"} • ${formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}`
-              : `AI Therapist • ${formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}`
+              ? `${message.senderName || "Therapist"} • ${formatDistanceToNow(new Date(message.createdAt || Date.now()), { addSuffix: true })}`
+              : `AI Therapist • ${formatDistanceToNow(new Date(message.createdAt || Date.now()), { addSuffix: true })}`
             }
           </p>
         )}

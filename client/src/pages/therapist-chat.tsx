@@ -46,7 +46,7 @@ export default function TherapistChat() {
 
   // Send message mutation
   const sendMessageMutation = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async (content: string, imageData?: string) => {
       if (!therapistData) throw new Error("No therapist data");
       
       const response = await fetch(`/api/therapist/sessions/${sessionId}/messages`, {
@@ -54,6 +54,7 @@ export default function TherapistChat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content,
+          imageData,
           therapistName: therapistData.therapistName,
           token: therapistData.token,
         }),
@@ -99,9 +100,20 @@ export default function TherapistChat() {
     return () => clearInterval(interval);
   }, [sessionId, queryClient]);
 
-  const handleSendMessage = (content: string) => {
-    if (!content.trim()) return;
-    sendMessageMutation.mutate(content);
+  const handleSendMessage = (content: string, imageFile?: File) => {
+    if (!content.trim() && !imageFile) return;
+    
+    if (imageFile) {
+      // Convert image to base64 for sending
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64Image = reader.result as string;
+        sendMessageMutation.mutate(content || "📸 Image shared", base64Image);
+      };
+      reader.readAsDataURL(imageFile);
+    } else {
+      sendMessageMutation.mutate(content);
+    }
   };
 
   const handleLeaveSession = () => {

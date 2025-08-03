@@ -94,13 +94,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Chat session not found" });
       }
 
-      const { content } = z.object({ content: z.string() }).parse(req.body);
+      const { content, imageData } = z.object({ 
+        content: z.string(),
+        imageData: z.string().optional()
+      }).parse(req.body);
       
       // Add user message
       const userMessage = await storage.addMessage({
         sessionId,
         content,
         role: "user",
+        imageData,
       });
 
       // Generate AI response
@@ -255,10 +259,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/therapist/sessions/:sessionId/messages', async (req, res) => {
     try {
       const sessionId = req.params.sessionId;
-      const { content, therapistName, token } = z.object({ 
+      const { content, therapistName, token, imageData } = z.object({ 
         content: z.string(),
         therapistName: z.string(),
-        token: z.string()
+        token: z.string(),
+        imageData: z.string().optional()
       }).parse(req.body);
       
       // Verify token has access to this session
@@ -272,36 +277,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         content,
         role: "therapist",
         senderName: therapistName,
+        imageData,
       });
 
       res.json(message);
-    } catch (error) {
-      console.error("Error sending therapist message:", error);
-      res.status(500).json({ message: "Failed to send message" });
-    }
-  });
-
-  // Therapist messaging endpoint
-  app.post('/api/therapist/sessions/:sessionId/messages', async (req, res) => {
-    try {
-      const { sessionId } = req.params;
-      const { content, therapistName, token } = req.body;
-
-      // Verify therapist token
-      const session = await storage.getChatSessionByToken(token);
-      if (!session || session.id !== sessionId) {
-        return res.status(403).json({ message: "Invalid therapist token" });
-      }
-
-      // Add therapist message
-      const message = await storage.addMessage({
-        sessionId,
-        content,
-        role: "therapist",
-        senderName: therapistName,
-      });
-
-      res.json({ message, success: true });
     } catch (error) {
       console.error("Error sending therapist message:", error);
       res.status(500).json({ message: "Failed to send message" });
