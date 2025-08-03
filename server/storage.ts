@@ -5,6 +5,8 @@ import {
   therapists,
   userProfiles,
   therapistProfiles,
+  billingSessions,
+  sessionAnalytics,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -18,9 +20,13 @@ import {
   type InsertUserProfile,
   type TherapistProfile,
   type InsertTherapistProfile,
+  type BillingSession,
+  type InsertBillingSession,
+  type SessionAnalytics,
+  type InsertSessionAnalytics,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -359,6 +365,118 @@ export class DatabaseStorage implements IStorage {
       .where(eq(therapistProfiles.id, therapistId))
       .returning();
     return profile;
+  }
+
+  // Therapist admin functions
+  async getActiveTherapistSessions(therapistUserId: string): Promise<any[]> {
+    const sessions = await db
+      .select({
+        id: chatSessions.id,
+        title: chatSessions.title,
+        createdAt: chatSessions.createdAt,
+        updatedAt: chatSessions.updatedAt,
+        isTherapistActive: chatSessions.isTherapistActive,
+        user: {
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        },
+        billing: {
+          id: billingSessions.id,
+          startTime: billingSessions.startTime,
+          duration: billingSessions.duration,
+          messageCount: billingSessions.messageCount,
+          calculatedPayout: billingSessions.calculatedPayout,
+          status: billingSessions.status,
+        },
+        analytics: {
+          userSatisfactionScore: sessionAnalytics.userSatisfactionScore,
+          emergencyDetected: sessionAnalytics.emergencyDetected,
+          sessionOutcome: sessionAnalytics.sessionOutcome,
+        }
+      })
+      .from(chatSessions)
+      .leftJoin(users, eq(chatSessions.userId, users.id))
+      .leftJoin(billingSessions, 
+        and(
+          eq(billingSessions.sessionId, chatSessions.id),
+          eq(billingSessions.therapistUserId, therapistUserId)
+        )
+      )
+      .leftJoin(sessionAnalytics, eq(sessionAnalytics.sessionId, chatSessions.id))
+      .where(eq(chatSessions.isTherapistActive, "active"))
+      .orderBy(chatSessions.updatedAt);
+    
+    return sessions;
+  }
+
+  async getTherapistBillingSummary(therapistUserId: string): Promise<any> {
+    const summary = await db
+      .select({
+        totalSessions: sql<number>`count(${billingSessions.id})`,
+        totalPayout: sql<number>`sum(cast(${billingSessions.calculatedPayout} as decimal))`,
+        totalDuration: sql<number>`sum(cast(${billingSessions.duration} as decimal))`,
+        activeSessions: sql<number>`count(case when ${billingSessions.status} = 'active' then 1 end)`,
+        completedSessions: sql<number>`count(case when ${billingSessions.status} = 'completed' then 1 end)`,
+      })
+      .from(billingSessions)
+      .where(eq(billingSessions.therapistUserId, therapistUserId));
+
+    return summary[0] || {
+      totalSessions: 0,
+      totalPayout: 0,
+      totalDuration: 0,
+      activeSessions: 0,
+      completedSessions: 0,
+    };
+  }
+
+  async getSessionMessagesWithAnalytics(sessionId: string): Promise<any[]> {
+    const messagesWithAnalytics = await db
+      .select({
+        id: messages.id,
+        content: messages.content,
+        role: messages.role,
+        senderName: messages.senderName,
+        tokensUsed: messages.tokensUsed,
+        responseTime: messages.responseTime,
+        createdAt: messages.createdAt,
+      })
+      .from(messages)
+      .where(eq(messages.sessionId, sessionId))
+      .orderBy(messages.createdAt);
+
+    return messagesWithAnalytics;
+  }
+
+  async createBillingSession(data: InsertBillingSession): Promise<BillingSession> {
+    const [billingSession] = await db
+      .insert(billingSessions)
+      .values(data)
+      .returning();
+    return billingSession;
+  }
+
+  async updateBillingSession(sessionId: string, data: Partial<BillingSession>): Promise<BillingSession> {
+    const [billingSession] = await db
+      .update(billingSessions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(billingSessions.sessionId, sessionId))
+      .returning();
+    return billingSession;
+  }
+
+  async updateSessionAnalytics(sessionId: string, data: Partial<SessionAnalytics>): Promise<SessionAnalytics> {
+    const [analytics] = await db
+      .insert(sessionAnalytics)
+      .values({ sessionId, ...data })
+      .onConflictDoUpdate({
+        target: sessionAnalytics.sessionId,
+        set: { ...data, updatedAt: new Date() },
+      })
+      .returning();
+    return analytics;
   }
 }
 

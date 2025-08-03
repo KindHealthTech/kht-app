@@ -61,7 +61,42 @@ export const messages = pgTable("messages", {
   role: varchar("role", { enum: ["user", "assistant", "therapist"] }).notNull(),
   senderName: varchar("sender_name"), // For therapist messages
   imageData: text("image_data"), // Base64 encoded image data
+  tokensUsed: varchar("tokens_used"), // AI tokens consumed
+  responseTime: varchar("response_time"), // Response time in ms
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Billing sessions table
+export const billingSessions = pgTable("billing_sessions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: uuid("session_id").notNull().references(() => chatSessions.id, { onDelete: "cascade" }),
+  therapistUserId: varchar("therapist_user_id").references(() => users.id),
+  startTime: timestamp("start_time").defaultNow(),
+  endTime: timestamp("end_time"),
+  duration: varchar("duration"), // in minutes
+  messageCount: varchar("message_count").default("0"),
+  aiTokensUsed: varchar("ai_tokens_used").default("0"),
+  therapistRate: varchar("therapist_rate").default("75.00"), // per hour rate
+  calculatedPayout: varchar("calculated_payout").default("0.00"),
+  status: varchar("status", { enum: ["active", "completed", "billed"] }).default("active"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Session analytics table
+export const sessionAnalytics = pgTable("session_analytics", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: uuid("session_id").notNull().references(() => chatSessions.id, { onDelete: "cascade" }),
+  userSatisfactionScore: varchar("user_satisfaction_score"), // 1-5 rating
+  aiResponseQuality: varchar("ai_response_quality"), // 1-5 rating
+  therapistEngagement: varchar("therapist_engagement"), // 1-5 rating
+  sessionOutcome: varchar("session_outcome", { enum: ["resolved", "ongoing", "escalated", "abandoned"] }),
+  emergencyDetected: boolean("emergency_detected").default(false),
+  crisisInterventions: varchar("crisis_interventions").default("0"),
+  followUpRequired: boolean("follow_up_required").default(false),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // Relations
@@ -80,6 +115,24 @@ export const chatSessionsRelations = relations(chatSessions, ({ one, many }) => 
 export const messagesRelations = relations(messages, ({ one }) => ({
   session: one(chatSessions, {
     fields: [messages.sessionId],
+    references: [chatSessions.id],
+  }),
+}));
+
+export const billingSessionsRelations = relations(billingSessions, ({ one }) => ({
+  session: one(chatSessions, {
+    fields: [billingSessions.sessionId],
+    references: [chatSessions.id],
+  }),
+  therapist: one(users, {
+    fields: [billingSessions.therapistUserId],
+    references: [users.id],
+  }),
+}));
+
+export const sessionAnalyticsRelations = relations(sessionAnalytics, ({ one }) => ({
+  session: one(chatSessions, {
+    fields: [sessionAnalytics.sessionId],
     references: [chatSessions.id],
   }),
 }));
@@ -169,6 +222,10 @@ export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
+export type BillingSession = typeof billingSessions.$inferSelect;
+export type InsertBillingSession = typeof billingSessions.$inferInsert;
+export type SessionAnalytics = typeof sessionAnalytics.$inferSelect;
+export type InsertSessionAnalytics = typeof sessionAnalytics.$inferInsert;
 
 // Extended types for UI
 export type ChatSessionWithMessages = ChatSession & {

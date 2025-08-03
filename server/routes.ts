@@ -519,6 +519,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Therapist admin routes
+  app.get("/api/therapist/admin/sessions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sessions = await storage.getActiveTherapistSessions(userId);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching therapist sessions:", error);
+      res.status(500).json({ message: "Failed to fetch sessions" });
+    }
+  });
+
+  app.get("/api/therapist/admin/billing-summary", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const summary = await storage.getTherapistBillingSummary(userId);
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching billing summary:", error);
+      res.status(500).json({ message: "Failed to fetch billing summary" });
+    }
+  });
+
+  app.get("/api/therapist/admin/session/:sessionId/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId } = req.params;
+      const messages = await storage.getSessionMessagesWithAnalytics(sessionId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching session messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/therapist/admin/billing-session", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { sessionId } = req.body;
+      
+      const billingSession = await storage.createBillingSession({
+        sessionId,
+        therapistUserId: userId,
+      });
+      
+      res.json(billingSession);
+    } catch (error) {
+      console.error("Error creating billing session:", error);
+      res.status(500).json({ message: "Failed to create billing session" });
+    }
+  });
+
+  app.put("/api/therapist/admin/billing-session/:sessionId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId } = req.params;
+      const updateData = req.body;
+      
+      const billingSession = await storage.updateBillingSession(sessionId, updateData);
+      res.json(billingSession);
+    } catch (error) {
+      console.error("Error updating billing session:", error);
+      res.status(500).json({ message: "Failed to update billing session" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
