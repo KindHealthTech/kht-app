@@ -70,21 +70,23 @@ export default function Landing() {
             >
               Sign In with Replit
             </Button>
-            <div className="space-y-2">
-              <Button 
-                variant="outline"
-                onClick={() => setLocation("/register")}
-                className="w-full border-2 border-primary text-primary hover:bg-primary hover:text-white py-3 text-lg rounded-2xl"
-              >
-                Create Account
-              </Button>
-              <Button 
-                variant="ghost"
-                onClick={() => setLocation("/login")}
-                className="w-full text-neutral-600 hover:text-primary py-3 text-lg rounded-2xl"
-              >
-                Already have an account? Sign In
-              </Button>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Button 
+                  variant="outline"
+                  onClick={() => setLocation("/register")}
+                  className="border-2 border-primary text-primary hover:bg-primary hover:text-white py-3 text-base rounded-2xl"
+                >
+                  Create Account
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => setLocation("/login")}
+                  className="border-2 border-secondary text-secondary hover:bg-secondary hover:text-white py-3 text-base rounded-2xl"
+                >
+                  Sign In
+                </Button>
+              </div>
             </div>
           </div>
           
