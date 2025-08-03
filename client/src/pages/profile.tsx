@@ -10,7 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { User, Settings, Heart, Calendar, Clock, Save } from "lucide-react";
+import { User, Settings, Heart, Calendar, Clock, Save, ArrowLeft } from "lucide-react";
+import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function Profile() {
@@ -168,12 +169,32 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen gradient-bg">
-      <Navigation />
-      
-      {/* Main Content with padding for fixed nav */}
-      <div className="pt-20">
-        <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen">
+        {/* Header */}
+        <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center space-x-3 sticky top-0 z-10">
+          <Link href="/">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="p-2 text-neutral-500 hover:text-primary"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          </Link>
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <Heart className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold text-neutral-800">Profile Settings</h1>
+              <p className="text-xs text-neutral-500">Manage your account</p>
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <div className="px-4 py-4">
+        <div className="bg-white rounded-xl shadow-lg overflow-hidden mx-2">
           {/* Profile Header */}
           <div className="bg-gradient-to-r from-primary to-secondary p-6 text-white">
             <div className="flex items-center space-x-4">

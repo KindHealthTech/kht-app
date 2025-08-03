@@ -6,8 +6,16 @@ import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Heart, Settings, User, History, ArrowLeft, UserPlus } from "lucide-react";
-import { Navigation } from "@/components/Navigation";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Heart, Settings, User, History, ArrowLeft, UserPlus, LogOut } from "lucide-react";
+import { Link } from "wouter";
 import ChatMessage from "@/components/ChatMessage";
 import MessageInput from "@/components/MessageInput";
 import TypingIndicator from "@/components/TypingIndicator";
@@ -203,11 +211,9 @@ export default function Chat() {
 
   return (
     <div className="min-h-screen gradient-bg">
-      <Navigation />
-      
-      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen relative pt-20">
-        {/* Mobile Header for Invite Therapist */}
-        <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between sticky top-20 z-10">
+      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen relative">
+        {/* Mobile Chat Header */}
+        <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
               <Heart className="w-4 h-4 text-white" />
@@ -227,6 +233,57 @@ export default function Chat() {
             >
               <UserPlus className="w-5 h-5" />
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={navigateToHistory}
+              className="p-2 text-neutral-500 hover:text-primary"
+            >
+              <History className="w-5 h-5" />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full p-0">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage 
+                      src={(user as any)?.profileImageUrl || ""} 
+                      alt={(user as any)?.firstName || "User"} 
+                    />
+                    <AvatarFallback className="bg-primary text-white text-xs">
+                      {((user as any)?.firstName?.[0] || "U") + ((user as any)?.lastName?.[0] || "")}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-48" align="end" forceMount>
+                <div className="flex flex-col space-y-1 p-2">
+                  <p className="text-sm font-medium leading-none">
+                    {(user as any)?.firstName} {(user as any)?.lastName}
+                  </p>
+                  <p className="text-xs leading-none text-muted-foreground">
+                    {(user as any)?.email}
+                  </p>
+                </div>
+                <DropdownMenuSeparator />
+                
+                <Link href="/profile">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <User className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                  </DropdownMenuItem>
+                </Link>
+                
+                <DropdownMenuSeparator />
+                
+                <DropdownMenuItem 
+                  className="cursor-pointer text-red-600 focus:text-red-600"
+                  onClick={() => window.location.href = "/api/logout"}
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
