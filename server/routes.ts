@@ -439,33 +439,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/therapist/profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { name, email, licenseNumber, specialty, bio, availability } = z.object({
-        name: z.string().min(1),
-        email: z.string().email(),
-        licenseNumber: z.string().min(1),
+      const therapistData = z.object({
+        name: z.string().optional(),
+        email: z.string().optional(),
+        licenseNumber: z.string().optional(),
+        licenseState: z.string().optional(),
         specialty: z.string().optional(),
+        approaches: z.string().optional(),
+        clientTypes: z.string().optional(),
+        degree: z.string().optional(),
+        university: z.string().optional(),
+        graduationYear: z.string().optional(),
+        yearsOfExperience: z.string().optional(),
+        currentlyPracticing: z.string().optional(),
+        previousRole: z.string().optional(),
         bio: z.string().optional(),
+        motivation: z.string().optional(),
         availability: z.record(z.object({
           available: z.boolean(),
           startTime: z.string(),
           endTime: z.string(),
         })).optional(),
+        status: z.string().optional(),
       }).parse(req.body);
 
       const profile = await storage.upsertTherapistProfile({
         userId,
-        name,
-        email,
-        licenseNumber,
-        specialty: specialty || "",
-        bio: bio || "",
-        availability,
+        ...therapistData,
       });
 
       res.json(profile);
     } catch (error) {
       console.error("Error updating therapist profile:", error);
       res.status(500).json({ message: "Failed to update therapist profile" });
+    }
+  });
+
+  // Admin routes
+  app.get("/api/admin/therapist-applications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user is admin
+      if (user?.role !== "admin") {
+        return res.status(403).json({ message: "Forbidden: Admin access required" });
+      }
+      
+      const applications = await storage.getPendingTherapistApplications();
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching therapist applications:", error);
+      res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+
+  app.put("/api/admin/therapist-applications/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user is admin
+      if (user?.role !== "admin") {
+        return res.status(403).json({ message: "Forbidden: Admin access required" });
+      }
+      
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!["approved", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      
+      const updatedProfile = await storage.updateTherapistStatus(id, status);
+      res.json(updatedProfile);
+    } catch (error) {
+      console.error("Error updating therapist status:", error);
+      res.status(500).json({ message: "Failed to update status" });
     }
   });
 

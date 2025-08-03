@@ -310,12 +310,53 @@ export class DatabaseStorage implements IStorage {
           name: profileData.name,
           email: profileData.email,
           licenseNumber: profileData.licenseNumber,
+          licenseState: profileData.licenseState,
           specialty: profileData.specialty,
+          approaches: profileData.approaches,
+          clientTypes: profileData.clientTypes,
+          degree: profileData.degree,
+          university: profileData.university,
+          graduationYear: profileData.graduationYear,
+          yearsOfExperience: profileData.yearsOfExperience,
+          currentlyPracticing: profileData.currentlyPracticing,
+          previousRole: profileData.previousRole,
           bio: profileData.bio,
+          motivation: profileData.motivation,
           availability: profileData.availability,
+          status: profileData.status,
           updatedAt: new Date(),
         },
       })
+      .returning();
+    return profile;
+  }
+
+  // Admin functions
+  async getAllTherapistApplications(): Promise<TherapistProfile[]> {
+    const applications = await db
+      .select()
+      .from(therapistProfiles)
+      .orderBy(therapistProfiles.createdAt);
+    return applications;
+  }
+
+  async getPendingTherapistApplications(): Promise<TherapistProfile[]> {
+    const applications = await db
+      .select()
+      .from(therapistProfiles)
+      .where(eq(therapistProfiles.status, "pending_review"))
+      .orderBy(therapistProfiles.createdAt);
+    return applications;
+  }
+
+  async updateTherapistStatus(therapistId: string, status: "approved" | "rejected"): Promise<TherapistProfile> {
+    const [profile] = await db
+      .update(therapistProfiles)
+      .set({ 
+        status,
+        updatedAt: new Date(),
+      })
+      .where(eq(therapistProfiles.id, therapistId))
       .returning();
     return profile;
   }

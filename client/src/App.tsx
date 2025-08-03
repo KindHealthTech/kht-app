@@ -14,6 +14,7 @@ import Profile from "@/pages/profile";
 import TherapistJoin from "@/pages/therapist-join";
 import TherapistChat from "@/pages/therapist-chat";
 import TherapistOnboarding from "@/pages/therapist-onboarding";
+import Admin from "@/pages/admin";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -33,6 +34,7 @@ function Router() {
           <Route path="/history" component={History} />
           <Route path="/profile" component={Profile} />
           <Route path="/therapist-onboarding" component={TherapistOnboarding} />
+          <Route path="/admin" component={Admin} />
         </>
       )}
       <Route path="/join/:token" component={TherapistJoin} />
