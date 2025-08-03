@@ -90,7 +90,25 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getChatSessionByToken(token: string): Promise<ChatSessionWithMessages | undefined> {
+    const [session] = await db
+      .select()
+      .from(chatSessions)
+      .where(eq(chatSessions.inviteToken, token));
+    
+    if (!session) return undefined;
 
+    const sessionMessages = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.sessionId, session.id))
+      .orderBy(messages.createdAt);
+
+    return {
+      ...session,
+      messages: sessionMessages,
+    };
+  }
 
   async getUserChatSessions(userId: string): Promise<ChatSession[]> {
     return await db
