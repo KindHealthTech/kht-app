@@ -6,7 +6,6 @@ import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSM
 import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
 import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema } from "@shared/schema";
-import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -386,8 +385,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Create session (we'll use simple session for now)
-      req.session.userId = user.id;
-      req.session.authenticated = true;
+      (req.session as any).userId = user.id;
+      (req.session as any).authenticated = true;
 
       res.json({ 
         message: "Login successful",

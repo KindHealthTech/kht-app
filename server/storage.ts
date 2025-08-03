@@ -90,25 +90,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getChatSessionByToken(token: string): Promise<ChatSessionWithMessages | undefined> {
-    const [session] = await db
-      .select()
-      .from(chatSessions)
-      .where(eq(chatSessions.inviteToken, token));
-    
-    if (!session) return undefined;
 
-    const sessionMessages = await db
-      .select()
-      .from(messages)
-      .where(eq(messages.sessionId, session.id))
-      .orderBy(messages.createdAt);
-
-    return {
-      ...session,
-      messages: sessionMessages,
-    };
-  }
 
   async getUserChatSessions(userId: string): Promise<ChatSession[]> {
     return await db
@@ -193,14 +175,6 @@ export class DatabaseStorage implements IStorage {
       .values(therapistData)
       .returning();
     return therapist;
-  }
-
-  async getChatSessionByToken(token: string): Promise<ChatSession | undefined> {
-    const [session] = await db
-      .select()
-      .from(chatSessions)
-      .where(eq(chatSessions.inviteToken, token));
-    return session;
   }
 
   // Email/Phone registration methods
