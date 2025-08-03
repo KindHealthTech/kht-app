@@ -428,7 +428,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/therapist/profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const profile = await storage.getTherapistProfile(userId);
+      
+      let profile = await storage.getTherapistProfile(userId);
+      
+      if (!profile) {
+        // Create a default profile
+        const defaultProfile = {
+          userId,
+          name: req.user.claims.first_name || "",
+          email: req.user.claims.email || "",
+          hourlyRate: "75.00",
+          weeklyHours: "40",
+          bio: "",
+          specialty: "",
+          phone: "",
+          address: "",
+          taxId: "",
+          preferredSchedule: "",
+          bankingInfo: "",
+          emergencyContact: ""
+        };
+        
+        profile = await storage.createTherapistProfile(defaultProfile);
+      }
+      
       res.json(profile);
     } catch (error) {
       console.error("Error fetching therapist profile:", error);
@@ -443,31 +466,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: z.string().optional(),
         email: z.string().optional(),
         licenseNumber: z.string().optional(),
-        licenseState: z.string().optional(),
         specialty: z.string().optional(),
-        approaches: z.string().optional(),
-        clientTypes: z.string().optional(),
-        degree: z.string().optional(),
-        university: z.string().optional(),
-        graduationYear: z.string().optional(),
-        yearsOfExperience: z.string().optional(),
-        currentlyPracticing: z.string().optional(),
-        previousRole: z.string().optional(),
         bio: z.string().optional(),
-        motivation: z.string().optional(),
-        availability: z.record(z.object({
-          available: z.boolean(),
-          startTime: z.string(),
-          endTime: z.string(),
-        })).optional(),
-        status: z.string().optional(),
+        hourlyRate: z.string().optional(),
+        weeklyHours: z.string().optional(),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        taxId: z.string().optional(),
+        preferredSchedule: z.string().optional(),
+        bankingInfo: z.string().optional(),
+        emergencyContact: z.string().optional(),
       }).parse(req.body);
 
-      const profile = await storage.upsertTherapistProfile({
-        userId,
-        ...therapistData,
-      });
-
+      const profile = await storage.updateTherapistProfile(userId, therapistData);
       res.json(profile);
     } catch (error) {
       console.error("Error updating therapist profile:", error);

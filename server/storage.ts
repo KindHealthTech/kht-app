@@ -316,20 +316,17 @@ export class DatabaseStorage implements IStorage {
           name: profileData.name,
           email: profileData.email,
           licenseNumber: profileData.licenseNumber,
-          licenseState: profileData.licenseState,
           specialty: profileData.specialty,
-          approaches: profileData.approaches,
-          clientTypes: profileData.clientTypes,
-          degree: profileData.degree,
-          university: profileData.university,
-          graduationYear: profileData.graduationYear,
-          yearsOfExperience: profileData.yearsOfExperience,
-          currentlyPracticing: profileData.currentlyPracticing,
-          previousRole: profileData.previousRole,
           bio: profileData.bio,
-          motivation: profileData.motivation,
           availability: profileData.availability,
-          status: profileData.status,
+          hourlyRate: profileData.hourlyRate,
+          weeklyHours: profileData.weeklyHours,
+          preferredSchedule: profileData.preferredSchedule,
+          emergencyContact: profileData.emergencyContact,
+          bankingInfo: profileData.bankingInfo,
+          taxId: profileData.taxId,
+          phone: profileData.phone,
+          address: profileData.address,
           updatedAt: new Date(),
         },
       })
@@ -485,6 +482,14 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(therapistProfiles)
       .where(eq(therapistProfiles.userId, userId));
+    return profile;
+  }
+
+  async createTherapistProfile(data: any): Promise<TherapistProfile> {
+    const [profile] = await db
+      .insert(therapistProfiles)
+      .values(data)
+      .returning();
     return profile;
   }
 
