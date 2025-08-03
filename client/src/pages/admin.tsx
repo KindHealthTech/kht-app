@@ -1,25 +1,57 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, ArrowLeft, Check, X, User, Calendar, GraduationCap, FileText, Clock } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { TherapistProfile } from "@shared/schema";
+import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Admin() {
-  const { user } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedApplication, setSelectedApplication] = useState<TherapistProfile | null>(null);
 
+  // Redirect to home if not authenticated or not admin
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      toast({
+        title: "Unauthorized",
+        description: "You are logged out. Logging in again...",
+        variant: "destructive",
+      });
+      setTimeout(() => {
+        window.location.href = "/api/login";
+      }, 500);
+      return;
+    }
+  }, [isAuthenticated, isLoading, toast]);
+
   // Fetch pending therapist applications
-  const { data: applications, isLoading } = useQuery({
+  const { data: applications, isLoading: applicationsLoading, error } = useQuery({
     queryKey: ["/api/admin/therapist-applications"],
     retry: false,
+    enabled: isAuthenticated,
   });
+
+  // Handle unauthorized error
+  useEffect(() => {
+    if (error && isUnauthorizedError(error as Error)) {
+      toast({
+        title: "Access Denied",
+        description: "You don't have admin access to view this page.",
+        variant: "destructive",
+      });
+      setTimeout(() => {
+        setLocation("/");
+      }, 1000);
+    }
+  }, [error, toast, setLocation]);
 
   // Update application status mutation
   const updateStatusMutation = useMutation({
@@ -71,7 +103,7 @@ export default function Admin() {
     return availableDays.length > 0 ? availableDays.join(", ") : "No availability set";
   };
 
-  if (isLoading) {
+  if (isLoading || applicationsLoading) {
     return (
       <div className="min-h-screen gradient-bg flex items-center justify-center">
         <div className="text-center">
@@ -114,7 +146,13 @@ export default function Admin() {
 
         {/* Content */}
         <div className="p-4">
-          {!applications || applications.length === 0 ? (
+          {error && isUnauthorizedError(error as Error) ? (
+            <div className="text-center py-12">
+              <X className="w-16 h-16 text-red-400 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-neutral-800 mb-2">Access Denied</h3>
+              <p className="text-neutral-600">You don't have permission to access this admin panel.</p>
+            </div>
+          ) : !applications || applications.length === 0 ? (
             <div className="text-center py-12">
               <FileText className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-neutral-800 mb-2">No Pending Applications</h3>
