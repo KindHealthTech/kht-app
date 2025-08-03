@@ -34,9 +34,9 @@ function Router() {
           <Route path="/history" component={History} />
           <Route path="/profile" component={Profile} />
           <Route path="/therapist-onboarding" component={TherapistOnboarding} />
-          <Route path="/admin" component={Admin} />
         </>
       )}
+      <Route path="/admin" component={Admin} />
       <Route path="/join/:token" component={TherapistJoin} />
       <Route path="/therapist-chat/:sessionId" component={TherapistChat} />
       <Route component={NotFound} />
