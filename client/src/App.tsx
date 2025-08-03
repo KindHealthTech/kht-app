@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Register from "@/pages/register";
+import Login from "@/pages/login";
 import Chat from "@/pages/chat";
 import History from "@/pages/history";
 import TherapistJoin from "@/pages/therapist-join";
@@ -21,6 +22,7 @@ function Router() {
         <>
           <Route path="/" component={Landing} />
           <Route path="/register" component={Register} />
+          <Route path="/login" component={Login} />
         </>
       ) : (
         <>

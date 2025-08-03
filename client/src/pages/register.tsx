@@ -295,7 +295,7 @@ export default function Register() {
             <p className="text-sm text-neutral-600">
               Already have an account?{" "}
               <button 
-                onClick={() => setLocation("/")}
+                onClick={() => setLocation("/login")}
                 className="text-primary hover:underline font-medium"
               >
                 Sign in
