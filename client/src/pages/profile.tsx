@@ -56,6 +56,9 @@ export default function Profile() {
     enabled: !!user,
   });
 
+  // Check if therapist application is pending
+  const isTherapistApplicationPending = therapistProfile?.applicationStatus === "pending_review";
+
   // Update form data when profiles load
   useEffect(() => {
     if (userProfile) {
@@ -256,12 +259,22 @@ export default function Profile() {
                     <p className="text-sm text-neutral-600">Start earning as a therapist on Kind Health</p>
                   </div>
                 </div>
-                <Link href="/therapist-onboarding">
-                  <Button className="w-full bg-gradient-to-r from-secondary to-primary hover:opacity-90 text-white">
+                {isTherapistApplicationPending ? (
+                  <Button 
+                    disabled 
+                    className="w-full bg-orange-400 text-white cursor-not-allowed opacity-70"
+                  >
                     <Briefcase className="w-4 h-4 mr-2" />
-                    Become a Therapist
+                    Application Under Review
                   </Button>
-                </Link>
+                ) : (
+                  <Link href="/therapist-onboarding">
+                    <Button className="w-full bg-gradient-to-r from-secondary to-primary hover:opacity-90 text-white">
+                      <Briefcase className="w-4 h-4 mr-2" />
+                      Become a Therapist
+                    </Button>
+                  </Link>
+                )}
               </div>
 
               <div>
