@@ -364,6 +364,99 @@ export class DatabaseStorage implements IStorage {
     return profile;
   }
 
+  // Comprehensive admin CRUD operations
+  
+  // Users management
+  async getAllUsers(): Promise<User[]> {
+    const allUsers = await db.select().from(users).orderBy(users.createdAt);
+    return allUsers;
+  }
+
+  async createUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(userData).returning();
+    return user;
+  }
+
+  async updateUser(userId: string, userData: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...userData, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    await db.delete(users).where(eq(users.id, userId));
+  }
+
+  // Chat sessions management
+  async getAllChatSessions(): Promise<ChatSession[]> {
+    const sessions = await db.select().from(chatSessions).orderBy(chatSessions.createdAt);
+    return sessions;
+  }
+
+  async updateChatSession(sessionId: string, sessionData: Partial<InsertChatSession>): Promise<ChatSession> {
+    const [session] = await db
+      .update(chatSessions)
+      .set({ ...sessionData, updatedAt: new Date() })
+      .where(eq(chatSessions.id, sessionId))
+      .returning();
+    return session;
+  }
+
+  async deleteChatSession(sessionId: string): Promise<void> {
+    await db.delete(chatSessions).where(eq(chatSessions.id, sessionId));
+  }
+
+  // Messages management
+  async getAllMessages(): Promise<Message[]> {
+    const allMessages = await db.select().from(messages).orderBy(messages.createdAt);
+    return allMessages;
+  }
+
+  async deleteMessage(messageId: string): Promise<void> {
+    await db.delete(messages).where(eq(messages.id, messageId));
+  }
+
+  // Billing sessions management
+  async getAllBillingSessions(): Promise<BillingSession[]> {
+    const sessions = await db.select().from(billingSessions).orderBy(billingSessions.createdAt);
+    return sessions;
+  }
+
+  async updateBillingSession(sessionId: string, sessionData: Partial<InsertBillingSession>): Promise<BillingSession> {
+    const [session] = await db
+      .update(billingSessions)
+      .set({ ...sessionData, updatedAt: new Date() })
+      .where(eq(billingSessions.id, sessionId))
+      .returning();
+    return session;
+  }
+
+  async deleteBillingSession(sessionId: string): Promise<void> {
+    await db.delete(billingSessions).where(eq(billingSessions.id, sessionId));
+  }
+
+  // Session analytics management
+  async getAllSessionAnalytics(): Promise<SessionAnalytics[]> {
+    const analytics = await db.select().from(sessionAnalytics).orderBy(sessionAnalytics.createdAt);
+    return analytics;
+  }
+
+  async updateSessionAnalytics(analyticsId: string, analyticsData: Partial<InsertSessionAnalytics>): Promise<SessionAnalytics> {
+    const [analytics] = await db
+      .update(sessionAnalytics)
+      .set({ ...analyticsData, updatedAt: new Date() })
+      .where(eq(sessionAnalytics.id, analyticsId))
+      .returning();
+    return analytics;
+  }
+
+  async deleteSessionAnalytics(analyticsId: string): Promise<void> {
+    await db.delete(sessionAnalytics).where(eq(sessionAnalytics.id, analyticsId));
+  }
+
   // Therapist admin functions
   async getActiveTherapistSessions(therapistUserId: string): Promise<any[]> {
     const sessions = await db

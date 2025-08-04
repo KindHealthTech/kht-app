@@ -3,6 +3,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -17,11 +23,20 @@ import {
   Clock, 
   Eye,
   Shield,
-  DollarSign
+  DollarSign,
+  Plus,
+  Edit,
+  Trash2,
+  Database,
+  Users,
+  MessageSquare,
+  CreditCard,
+  BarChart3,
+  UserPlus
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
-import { TherapistProfile } from "@shared/schema";
+import { TherapistProfile, type User as UserType, type ChatSession as ChatSessionType, type Message as MessageType, type BillingSession as BillingSessionType, type SessionAnalytics as SessionAnalyticsType } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Admin() {
@@ -31,6 +46,10 @@ export default function Admin() {
   const queryClient = useQueryClient();
   const [selectedApplication, setSelectedApplication] = useState<TherapistProfile | null>(null);
   const [showApplicationDetails, setShowApplicationDetails] = useState(false);
+  const [activeTab, setActiveTab] = useState("therapist-applications");
+  const [showCreateUserDialog, setShowCreateUserDialog] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+  const [showEditDialog, setShowEditDialog] = useState(false);
 
   // Redirect to home if not authenticated or not admin
   useEffect(() => {
@@ -47,11 +66,41 @@ export default function Admin() {
     }
   }, [isAuthenticated, isLoading, toast]);
 
-  // Fetch pending therapist applications
+  // Fetch data for different tabs
   const { data: applications, isLoading: applicationsLoading, error } = useQuery({
     queryKey: ["/api/admin/therapist-applications"],
     retry: false,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && activeTab === "therapist-applications",
+  });
+
+  const { data: users, isLoading: usersLoading } = useQuery({
+    queryKey: ["/api/admin/users"],
+    retry: false,
+    enabled: isAuthenticated && activeTab === "users",
+  });
+
+  const { data: chatSessions, isLoading: sessionsLoading } = useQuery({
+    queryKey: ["/api/admin/chat-sessions"],
+    retry: false,
+    enabled: isAuthenticated && activeTab === "sessions",
+  });
+
+  const { data: messages, isLoading: messagesLoading } = useQuery({
+    queryKey: ["/api/admin/messages"],
+    retry: false,
+    enabled: isAuthenticated && activeTab === "messages",
+  });
+
+  const { data: billing, isLoading: billingLoading } = useQuery({
+    queryKey: ["/api/admin/billing"],
+    retry: false,
+    enabled: isAuthenticated && activeTab === "billing",
+  });
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery({
+    queryKey: ["/api/admin/analytics"],
+    retry: false,
+    enabled: isAuthenticated && activeTab === "analytics",
   });
 
   // Handle unauthorized error
@@ -104,6 +153,72 @@ export default function Admin() {
     updateStatusMutation.mutate({ id: application.id, status: "rejected" });
   };
 
+  // Create user mutation
+  const createUserMutation = useMutation({
+    mutationFn: async (userData: any) => {
+      return apiRequest("POST", "/api/admin/users", userData);
+    },
+    onSuccess: () => {
+      toast({
+        title: "User Created",
+        description: "New user has been successfully created.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setShowCreateUserDialog(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create user. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete item mutation
+  const deleteItemMutation = useMutation({
+    mutationFn: async ({ type, id }: { type: string; id: string }) => {
+      return apiRequest("DELETE", `/api/admin/${type}/${id}`);
+    },
+    onSuccess: (_, { type }) => {
+      toast({
+        title: "Item Deleted",
+        description: "Item has been successfully deleted.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/${type}`] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update item mutation
+  const updateItemMutation = useMutation({
+    mutationFn: async ({ type, id, data }: { type: string; id: string; data: any }) => {
+      return apiRequest("PUT", `/api/admin/${type}/${id}`, data);
+    },
+    onSuccess: (_, { type }) => {
+      toast({
+        title: "Item Updated",
+        description: "Item has been successfully updated.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/${type}`] });
+      setShowEditDialog(false);
+      setEditingItem(null);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
@@ -124,14 +239,14 @@ export default function Admin() {
     return availableDays.length > 0 ? availableDays.join(", ") : "No availability set";
   };
 
-  if (isLoading || applicationsLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen gradient-bg flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
             <Heart className="w-6 h-6 text-white" />
           </div>
-          <p className="text-neutral-600">Loading applications...</p>
+          <p className="text-neutral-600">Loading admin panel...</p>
         </div>
       </div>
     );
@@ -139,7 +254,7 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen gradient-bg">
-      <div className="max-w-4xl mx-auto bg-white shadow-2xl min-h-screen">
+      <div className="max-w-6xl mx-auto bg-white shadow-2xl min-h-screen">
         {/* Header */}
         <header className="bg-white border-b border-neutral-200 px-4 py-3 flex items-center space-x-3 sticky top-0 z-10">
           <Link href="/">
@@ -153,35 +268,80 @@ export default function Admin() {
           </Link>
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
-              <Heart className="w-4 h-4 text-white" />
+              <Shield className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-neutral-800">Super Admin</h1>
-              <p className="text-xs text-neutral-500">Therapist Applications</p>
+              <h1 className="text-lg font-semibold text-neutral-800">Admin Dashboard</h1>
+              <p className="text-xs text-neutral-500">System Management</p>
             </div>
           </div>
-          <div className="ml-auto">
-            <Badge variant="secondary">{applications?.length || 0} Pending</Badge>
+          <div className="ml-auto flex items-center space-x-2">
+            <Badge variant="secondary">Admin Panel</Badge>
           </div>
         </header>
 
-        {/* Content */}
-        <div className="p-4">
-          {error && isUnauthorizedError(error as Error) ? (
-            <div className="text-center py-12">
-              <X className="w-16 h-16 text-red-400 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-neutral-800 mb-2">Access Denied</h3>
-              <p className="text-neutral-600">You don't have permission to access this admin panel.</p>
-            </div>
-          ) : !applications || applications.length === 0 ? (
-            <div className="text-center py-12">
-              <FileText className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-neutral-800 mb-2">No Pending Applications</h3>
-              <p className="text-neutral-600">All therapist applications have been reviewed.</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {applications.map((application: TherapistProfile) => (
+        {/* Tabs Navigation */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-6 bg-neutral-100 m-4">
+            <TabsTrigger value="therapist-applications" className="flex items-center space-x-2">
+              <GraduationCap className="w-4 h-4" />
+              <span className="hidden sm:inline">Applications</span>
+            </TabsTrigger>
+            <TabsTrigger value="users" className="flex items-center space-x-2">
+              <Users className="w-4 h-4" />
+              <span className="hidden sm:inline">Users</span>
+            </TabsTrigger>
+            <TabsTrigger value="sessions" className="flex items-center space-x-2">
+              <MessageSquare className="w-4 h-4" />
+              <span className="hidden sm:inline">Sessions</span>
+            </TabsTrigger>
+            <TabsTrigger value="messages" className="flex items-center space-x-2">
+              <FileText className="w-4 h-4" />
+              <span className="hidden sm:inline">Messages</span>
+            </TabsTrigger>
+            <TabsTrigger value="billing" className="flex items-center space-x-2">
+              <CreditCard className="w-4 h-4" />
+              <span className="hidden sm:inline">Billing</span>
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center space-x-2">
+              <BarChart3 className="w-4 h-4" />
+              <span className="hidden sm:inline">Analytics</span>
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Therapist Applications Tab */}
+          <TabsContent value="therapist-applications" className="m-4">
+            <Card>
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <CardTitle>Therapist Applications</CardTitle>
+                    <CardDescription>Review and manage therapist applications</CardDescription>
+                  </div>
+                  <Badge variant="secondary">{applications?.length || 0} Pending</Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {applicationsLoading ? (
+                  <div className="text-center py-8">
+                    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                    <p className="text-neutral-600">Loading applications...</p>
+                  </div>
+                ) : error && isUnauthorizedError(error as Error) ? (
+                  <div className="text-center py-12">
+                    <XCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-neutral-800 mb-2">Access Denied</h3>
+                    <p className="text-neutral-600">You don't have permission to access this admin panel.</p>
+                  </div>
+                ) : !applications || applications.length === 0 ? (
+                  <div className="text-center py-12">
+                    <FileText className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-neutral-800 mb-2">No Pending Applications</h3>
+                    <p className="text-neutral-600">All therapist applications have been reviewed.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {applications.map((application: TherapistProfile) => (
                 <div key={application.id} className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -292,13 +452,396 @@ export default function Admin() {
                         <XCircle className="w-4 h-4 mr-1" />
                         Reject
                       </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Users Tab */}
+      <TabsContent value="users" className="m-4">
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <div>
+                <CardTitle>User Management</CardTitle>
+                <CardDescription>Create, edit, and manage user accounts</CardDescription>
+              </div>
+              <Button onClick={() => setShowCreateUserDialog(true)} className="flex items-center space-x-2">
+                <UserPlus className="w-4 h-4" />
+                <span>Create User</span>
+              </Button>
             </div>
-          )}
-        </div>
+          </CardHeader>
+          <CardContent>
+            {usersLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-neutral-600">Loading users...</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {users?.map((user: UserType) => (
+                    <TableRow key={user.id}>
+                      <TableCell className="font-medium">
+                        {user.firstName} {user.lastName}
+                      </TableCell>
+                      <TableCell>{user.email}</TableCell>
+                      <TableCell>
+                        <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                          {user.role || 'user'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatDate(user.createdAt)}</TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setEditingItem({ type: 'users', data: user });
+                              setShowEditDialog(true);
+                            }}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => deleteItemMutation.mutate({ type: 'users', id: user.id })}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Chat Sessions Tab */}
+      <TabsContent value="sessions" className="m-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Chat Sessions</CardTitle>
+            <CardDescription>Monitor and manage chat sessions</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {sessionsLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-neutral-600">Loading sessions...</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>User</TableHead>
+                    <TableHead>Therapist Active</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {chatSessions?.map((session: ChatSessionType) => (
+                    <TableRow key={session.id}>
+                      <TableCell className="font-medium">{session.title}</TableCell>
+                      <TableCell>{session.userId}</TableCell>
+                      <TableCell>
+                        <Badge variant={session.isTherapistActive === 'active' ? 'default' : 'secondary'}>
+                          {session.isTherapistActive || 'inactive'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatDate(session.createdAt)}</TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setEditingItem({ type: 'chat-sessions', data: session });
+                              setShowEditDialog(true);
+                            }}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => deleteItemMutation.mutate({ type: 'chat-sessions', id: session.id })}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Messages Tab */}
+      <TabsContent value="messages" className="m-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Message Management</CardTitle>
+            <CardDescription>View and manage chat messages</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {messagesLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-neutral-600">Loading messages...</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Content</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Session</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {messages?.map((message: MessageType) => (
+                    <TableRow key={message.id}>
+                      <TableCell className="max-w-xs">
+                        <div className="truncate">{message.content}</div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          message.role === 'therapist' ? 'default' : 
+                          message.role === 'assistant' ? 'secondary' : 'outline'
+                        }>
+                          {message.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{message.sessionId.slice(0, 8)}...</TableCell>
+                      <TableCell>{formatDate(message.createdAt)}</TableCell>
+                      <TableCell>
+                        <Button 
+                          size="sm" 
+                          variant="destructive"
+                          onClick={() => deleteItemMutation.mutate({ type: 'messages', id: message.id })}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Billing Tab */}
+      <TabsContent value="billing" className="m-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Billing Management</CardTitle>
+            <CardDescription>Monitor billing sessions and payments</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {billingLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-neutral-600">Loading billing data...</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Session</TableHead>
+                    <TableHead>Therapist</TableHead>
+                    <TableHead>Duration</TableHead>
+                    <TableHead>Rate</TableHead>
+                    <TableHead>Payout</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {billing?.map((session: BillingSessionType) => (
+                    <TableRow key={session.id}>
+                      <TableCell>{session.sessionId.slice(0, 8)}...</TableCell>
+                      <TableCell>{session.therapistUserId || 'N/A'}</TableCell>
+                      <TableCell>{session.duration || 'N/A'} min</TableCell>
+                      <TableCell>${session.therapistRate}</TableCell>
+                      <TableCell>${session.calculatedPayout}</TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          session.status === 'completed' ? 'default' : 
+                          session.status === 'active' ? 'secondary' : 'outline'
+                        }>
+                          {session.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => {
+                            setEditingItem({ type: 'billing', data: session });
+                            setShowEditDialog(true);
+                          }}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Analytics Tab */}
+      <TabsContent value="analytics" className="m-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Session Analytics</CardTitle>
+            <CardDescription>View session analytics and outcomes</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {analyticsLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-neutral-600">Loading analytics...</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Session</TableHead>
+                    <TableHead>Satisfaction</TableHead>
+                    <TableHead>AI Quality</TableHead>
+                    <TableHead>Outcome</TableHead>
+                    <TableHead>Emergency</TableHead>
+                    <TableHead>Follow-up</TableHead>
+                    <TableHead>Created</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {analytics?.map((analytic: SessionAnalyticsType) => (
+                    <TableRow key={analytic.id}>
+                      <TableCell>{analytic.sessionId.slice(0, 8)}...</TableCell>
+                      <TableCell>{analytic.userSatisfactionScore || 'N/A'}/5</TableCell>
+                      <TableCell>{analytic.aiResponseQuality || 'N/A'}/5</TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          analytic.sessionOutcome === 'resolved' ? 'default' : 
+                          analytic.sessionOutcome === 'ongoing' ? 'secondary' : 'outline'
+                        }>
+                          {analytic.sessionOutcome || 'N/A'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={analytic.emergencyDetected ? 'destructive' : 'secondary'}>
+                          {analytic.emergencyDetected ? 'Yes' : 'No'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={analytic.followUpRequired ? 'default' : 'secondary'}>
+                          {analytic.followUpRequired ? 'Required' : 'No'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatDate(analytic.createdAt)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+
+        {/* Create User Dialog */}
+        <Dialog open={showCreateUserDialog} onOpenChange={setShowCreateUserDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center space-x-2">
+                <UserPlus className="w-5 h-5" />
+                <span>Create New User</span>
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target as HTMLFormElement);
+              const userData = {
+                email: formData.get('email'),
+                firstName: formData.get('firstName'),
+                lastName: formData.get('lastName'),
+                role: formData.get('role'),
+              };
+              createUserMutation.mutate(userData);
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="email">Email</Label>
+                  <Input name="email" type="email" required />
+                </div>
+                <div>
+                  <Label htmlFor="firstName">First Name</Label>
+                  <Input name="firstName" required />
+                </div>
+                <div>
+                  <Label htmlFor="lastName">Last Name</Label>
+                  <Input name="lastName" required />
+                </div>
+                <div>
+                  <Label htmlFor="role">Role</Label>
+                  <Select name="role" defaultValue="user">
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="user">User</SelectItem>
+                      <SelectItem value="therapist">Therapist</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex justify-end space-x-2">
+                  <Button type="button" variant="outline" onClick={() => setShowCreateUserDialog(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={createUserMutation.isPending}>
+                    {createUserMutation.isPending ? 'Creating...' : 'Create User'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Application Details Dialog */}
         <Dialog open={showApplicationDetails} onOpenChange={setShowApplicationDetails}>
