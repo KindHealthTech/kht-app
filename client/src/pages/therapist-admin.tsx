@@ -26,7 +26,9 @@ import {
   Save,
   Calendar,
   CreditCard,
-  Settings
+  Settings,
+  HourglassIcon,
+  XCircle
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { isUnauthorizedError } from "@/lib/authUtils";
@@ -82,6 +84,7 @@ export default function TherapistAdmin() {
     specializations: "",
     address: "",
     taxId: "",
+    licenseNumber: "",
   });
   const [scheduleForm, setScheduleForm] = useState({
     monday: { start: "09:00", end: "17:00", available: true },
@@ -170,6 +173,7 @@ export default function TherapistAdmin() {
         specializations: therapistProfile.specialty || "",
         address: therapistProfile.address || "",
         taxId: therapistProfile.taxId || "",
+        licenseNumber: therapistProfile.licenseNumber || "",
       });
 
       if (therapistProfile.preferredSchedule) {
@@ -657,6 +661,56 @@ export default function TherapistAdmin() {
 
             {/* Profile Tab */}
             <TabsContent value="profile" className="space-y-6">
+              
+              {/* Application Status Banner */}
+              {therapistProfile?.applicationStatus === "pending_review" && (
+                <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20">
+                  <CardContent className="p-4">
+                    <div className="flex items-center space-x-3">
+                      <HourglassIcon className="w-5 h-5 text-orange-600 animate-pulse" />
+                      <div>
+                        <h3 className="font-semibold text-orange-900 dark:text-orange-100">Application Under Review</h3>
+                        <p className="text-sm text-orange-700 dark:text-orange-200">
+                          Your therapist application is currently being reviewed. We'll reach out if we need any additional information.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              
+              {therapistProfile?.applicationStatus === "approved" && (
+                <Card className="border-green-200 bg-green-50 dark:bg-green-950/20">
+                  <CardContent className="p-4">
+                    <div className="flex items-center space-x-3">
+                      <CheckCircle className="w-5 h-5 text-green-600" />
+                      <div>
+                        <h3 className="font-semibold text-green-900 dark:text-green-100">Application Approved</h3>
+                        <p className="text-sm text-green-700 dark:text-green-200">
+                          Congratulations! Your therapist application has been approved. You can now start taking sessions.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              
+              {therapistProfile?.applicationStatus === "rejected" && (
+                <Card className="border-red-200 bg-red-50 dark:bg-red-950/20">
+                  <CardContent className="p-4">
+                    <div className="flex items-center space-x-3">
+                      <XCircle className="w-5 h-5 text-red-600" />
+                      <div>
+                        <h3 className="font-semibold text-red-900 dark:text-red-100">Application Needs Review</h3>
+                        <p className="text-sm text-red-700 dark:text-red-200">
+                          Your application requires some updates. Please review your information and resubmit.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Personal Information */}
                 <Card>
@@ -742,6 +796,19 @@ export default function TherapistAdmin() {
                         placeholder="List your areas of expertise..."
                         rows={2}
                       />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="licenseNumber">License Number (Required for Approval)</Label>
+                      <Input
+                        id="licenseNumber"
+                        value={profileForm.licenseNumber || ""}
+                        onChange={(e) => setProfileForm(prev => ({ ...prev, licenseNumber: e.target.value }))}
+                        placeholder="Enter your professional license number"
+                      />
+                      <p className="text-xs text-neutral-500 mt-1">
+                        Providing your license number will submit your application for review
+                      </p>
                     </div>
 
                     <Button 

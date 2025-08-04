@@ -437,6 +437,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userId,
           name: req.user.claims.first_name || "",
           email: req.user.claims.email || "",
+          licenseNumber: "", // Default empty string instead of null
           hourlyRate: "75.00",
           weeklyHours: "40",
           bio: "",
@@ -476,9 +477,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         preferredSchedule: z.string().optional(),
         bankingInfo: z.string().optional(),
         emergencyContact: z.string().optional(),
+        applicationStatus: z.string().optional(),
       }).parse(req.body);
 
-      const profile = await storage.updateTherapistProfile(userId, therapistData);
+      // Check if this is the first time submitting complete application data
+      const existingProfile = await storage.getTherapistProfile(userId);
+      let updateData = { ...therapistData };
+      
+      // If they're providing license info for the first time, mark as pending review
+      if (therapistData.licenseNumber && 
+          (!existingProfile || !existingProfile.licenseNumber)) {
+        updateData.applicationStatus = "pending_review";
+      }
+      
+      const profile = await storage.updateTherapistProfile(userId, updateData);
       res.json(profile);
     } catch (error) {
       console.error("Error updating therapist profile:", error);

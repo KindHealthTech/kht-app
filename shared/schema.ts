@@ -193,6 +193,9 @@ export const therapistProfiles = pgTable("therapist_profiles", {
   taxId: varchar("tax_id"), // For tax purposes
   phone: varchar("phone"),
   address: text("address"),
+  applicationStatus: varchar("application_status", { 
+    enum: ["not_started", "pending_review", "approved", "rejected"] 
+  }).default("not_started"),
   isVerified: boolean("is_verified").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
