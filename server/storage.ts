@@ -347,7 +347,7 @@ export class DatabaseStorage implements IStorage {
     const applications = await db
       .select()
       .from(therapistProfiles)
-      .where(eq(therapistProfiles.status, "pending_review"))
+      .where(eq(therapistProfiles.applicationStatus, "pending_review"))
       .orderBy(therapistProfiles.createdAt);
     return applications;
   }
@@ -356,7 +356,7 @@ export class DatabaseStorage implements IStorage {
     const [profile] = await db
       .update(therapistProfiles)
       .set({ 
-        status,
+        applicationStatus: status,
         updatedAt: new Date(),
       })
       .where(eq(therapistProfiles.id, therapistId))

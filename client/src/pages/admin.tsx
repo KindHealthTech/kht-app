@@ -2,9 +2,23 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Heart, ArrowLeft, Check, X, User, Calendar, GraduationCap, FileText, Clock } from "lucide-react";
+import { 
+  Heart, 
+  ArrowLeft, 
+  CheckCircle, 
+  XCircle, 
+  User, 
+  Calendar, 
+  GraduationCap, 
+  FileText, 
+  Clock, 
+  Eye,
+  Shield,
+  DollarSign
+} from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { TherapistProfile } from "@shared/schema";
@@ -16,6 +30,7 @@ export default function Admin() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedApplication, setSelectedApplication] = useState<TherapistProfile | null>(null);
+  const [showApplicationDetails, setShowApplicationDetails] = useState(false);
 
   // Redirect to home if not authenticated or not admin
   useEffect(() => {
@@ -65,6 +80,7 @@ export default function Admin() {
       });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/therapist-applications"] });
       setSelectedApplication(null);
+      setShowApplicationDetails(false);
     },
     onError: () => {
       toast({
@@ -75,11 +91,16 @@ export default function Admin() {
     },
   });
 
-  const handleApprove = (application: TherapistProfile) => {
+  const handleViewApplication = (application: TherapistProfile) => {
+    setSelectedApplication(application);
+    setShowApplicationDetails(true);
+  };
+
+  const handleApproveApplication = (application: TherapistProfile) => {
     updateStatusMutation.mutate({ id: application.id, status: "approved" });
   };
 
-  const handleReject = (application: TherapistProfile) => {
+  const handleRejectApplication = (application: TherapistProfile) => {
     updateStatusMutation.mutate({ id: application.id, status: "rejected" });
   };
 
@@ -246,20 +267,29 @@ export default function Admin() {
                     <div className="flex flex-col space-y-2 ml-4">
                       <Button
                         size="sm"
-                        onClick={() => handleApprove(application)}
+                        variant="outline"
+                        onClick={() => handleViewApplication(application)}
+                        className="border-blue-200 text-blue-600 hover:bg-blue-50"
+                      >
+                        <Eye className="w-4 h-4 mr-1" />
+                        View Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleApproveApplication(application)}
                         disabled={updateStatusMutation.isPending}
                         className="bg-green-600 hover:bg-green-700 text-white"
                       >
-                        <Check className="w-4 h-4 mr-1" />
+                        <CheckCircle className="w-4 h-4 mr-1" />
                         Approve
                       </Button>
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={() => handleReject(application)}
+                        onClick={() => handleRejectApplication(application)}
                         disabled={updateStatusMutation.isPending}
                       >
-                        <X className="w-4 h-4 mr-1" />
+                        <XCircle className="w-4 h-4 mr-1" />
                         Reject
                       </Button>
                     </div>
@@ -269,6 +299,126 @@ export default function Admin() {
             </div>
           )}
         </div>
+
+        {/* Application Details Dialog */}
+        <Dialog open={showApplicationDetails} onOpenChange={setShowApplicationDetails}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center space-x-2">
+                <Shield className="w-5 h-5" />
+                <span>Therapist Application Details</span>
+              </DialogTitle>
+            </DialogHeader>
+            
+            {selectedApplication && (
+              <div className="space-y-6">
+                {/* Personal Information */}
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 flex items-center">
+                    <User className="w-5 h-5 mr-2" />
+                    Personal Information
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <strong>Name:</strong> {selectedApplication.name}
+                    </div>
+                    <div>
+                      <strong>Email:</strong> {selectedApplication.email}
+                    </div>
+                    <div>
+                      <strong>Phone:</strong> {selectedApplication.phone || "Not provided"}
+                    </div>
+                    <div>
+                      <strong>Address:</strong> {selectedApplication.address || "Not provided"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Professional Information */}
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 flex items-center">
+                    <FileText className="w-5 h-5 mr-2" />
+                    Professional Information
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <strong>License Number:</strong> {selectedApplication.licenseNumber || "Not provided"}
+                    </div>
+                    <div>
+                      <strong>Specialty:</strong> {selectedApplication.specialty || "Not specified"}
+                    </div>
+                    <div>
+                      <strong>Hourly Rate:</strong> ${selectedApplication.hourlyRate || "Not set"}
+                    </div>
+                    <div>
+                      <strong>Weekly Hours:</strong> {selectedApplication.weeklyHours || "Not specified"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Professional Bio */}
+                {selectedApplication.bio && (
+                  <div>
+                    <h3 className="font-semibold text-lg mb-3">Professional Bio</h3>
+                    <p className="text-sm text-neutral-700 bg-neutral-50 p-3 rounded-lg">
+                      {selectedApplication.bio}
+                    </p>
+                  </div>
+                )}
+
+                {/* Banking & Tax Information */}
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 flex items-center">
+                    <DollarSign className="w-5 h-5 mr-2" />
+                    Financial Information
+                  </h3>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <strong>Tax ID:</strong> {selectedApplication.taxId || "Not provided"}
+                    </div>
+                    <div>
+                      <strong>Banking Info:</strong> {selectedApplication.bankingInfo ? "Provided" : "Not provided"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Application Status */}
+                <div>
+                  <h3 className="font-semibold text-lg mb-3">Application Status</h3>
+                  <div className="flex items-center space-x-2">
+                    <Badge variant="secondary" className="bg-orange-100 text-orange-800">
+                      {selectedApplication.applicationStatus || "pending_review"}
+                    </Badge>
+                    <span className="text-sm text-neutral-600">
+                      Applied on {formatDate(selectedApplication.createdAt)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex justify-end space-x-3 pt-4 border-t">
+                  <Button
+                    onClick={() => handleRejectApplication(selectedApplication)}
+                    variant="outline"
+                    disabled={updateStatusMutation.isPending}
+                    className="border-red-200 text-red-600 hover:bg-red-50"
+                  >
+                    <XCircle className="w-4 h-4 mr-2" />
+                    Reject Application
+                  </Button>
+                  <Button
+                    onClick={() => handleApproveApplication(selectedApplication)}
+                    disabled={updateStatusMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    Approve Application
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
