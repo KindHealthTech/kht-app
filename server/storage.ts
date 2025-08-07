@@ -7,6 +7,7 @@ import {
   therapistProfiles,
   billingSessions,
   sessionAnalytics,
+  moodEntries,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -24,6 +25,8 @@ import {
   type InsertBillingSession,
   type SessionAnalytics,
   type InsertSessionAnalytics,
+  type MoodEntry,
+  type InsertMoodEntry,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -56,6 +59,13 @@ export interface IStorage {
   updateUser(userId: string, data: Partial<UpsertUser>): Promise<User>;
   getTherapistProfile(userId: string): Promise<TherapistProfile | undefined>;
   upsertTherapistProfile(profile: InsertTherapistProfile): Promise<TherapistProfile>;
+  
+  // Mood tracking operations
+  addMoodEntry(moodData: InsertMoodEntry): Promise<MoodEntry>;
+  getUserMoodEntries(userId: string, limit?: number): Promise<MoodEntry[]>;
+  getMoodEntryByDate(userId: string, date: string): Promise<MoodEntry | undefined>;
+  updateMoodEntry(entryId: string, moodData: Partial<InsertMoodEntry>): Promise<MoodEntry>;
+  getMoodStats(userId: string, days: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -617,6 +627,76 @@ export class DatabaseStorage implements IStorage {
       .where(eq(therapistProfiles.userId, userId))
       .returning();
     return profile;
+  }
+
+  // Mood tracking operations
+  async addMoodEntry(moodData: InsertMoodEntry): Promise<MoodEntry> {
+    const [entry] = await db
+      .insert(moodEntries)
+      .values(moodData)
+      .onConflictDoUpdate({
+        target: [moodEntries.userId, moodEntries.date],
+        set: {
+          mood: moodData.mood,
+          energy: moodData.energy,
+          notes: moodData.notes,
+        },
+      })
+      .returning();
+    return entry;
+  }
+
+  async getUserMoodEntries(userId: string, limit = 30): Promise<MoodEntry[]> {
+    return await db
+      .select()
+      .from(moodEntries)
+      .where(eq(moodEntries.userId, userId))
+      .orderBy(desc(moodEntries.date))
+      .limit(limit);
+  }
+
+  async getMoodEntryByDate(userId: string, date: string): Promise<MoodEntry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(moodEntries)
+      .where(and(eq(moodEntries.userId, userId), eq(moodEntries.date, date)));
+    return entry;
+  }
+
+  async updateMoodEntry(entryId: string, moodData: Partial<InsertMoodEntry>): Promise<MoodEntry> {
+    const [entry] = await db
+      .update(moodEntries)
+      .set(moodData)
+      .where(eq(moodEntries.id, entryId))
+      .returning();
+    return entry;
+  }
+
+  async getMoodStats(userId: string, days: number): Promise<any> {
+    const entries = await db
+      .select()
+      .from(moodEntries)
+      .where(eq(moodEntries.userId, userId))
+      .orderBy(desc(moodEntries.date))
+      .limit(days);
+
+    const moodCounts = entries.reduce((acc, entry) => {
+      acc[entry.mood] = (acc[entry.mood] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const avgMood = entries.length > 0 ? 
+      entries.reduce((sum, entry) => {
+        const moodValue = { very_sad: 1, sad: 2, neutral: 3, happy: 4, very_happy: 5 }[entry.mood] || 3;
+        return sum + moodValue;
+      }, 0) / entries.length : 3;
+
+    return {
+      totalEntries: entries.length,
+      moodCounts,
+      averageMood: Math.round(avgMood * 10) / 10,
+      recentEntries: entries.slice(0, 7),
+    };
   }
 }
 

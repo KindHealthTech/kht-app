@@ -99,9 +99,21 @@ export const sessionAnalytics = pgTable("session_analytics", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Mood tracking table
+export const moodEntries = pgTable("mood_entries", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mood: varchar("mood", { enum: ["very_sad", "sad", "neutral", "happy", "very_happy"] }).notNull(),
+  energy: varchar("energy", { enum: ["very_low", "low", "moderate", "high", "very_high"] }),
+  notes: text("notes"),
+  date: varchar("date").notNull(), // YYYY-MM-DD format
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   chatSessions: many(chatSessions),
+  moodEntries: many(moodEntries),
 }));
 
 export const chatSessionsRelations = relations(chatSessions, ({ one, many }) => ({
@@ -134,6 +146,13 @@ export const sessionAnalyticsRelations = relations(sessionAnalytics, ({ one }) =
   session: one(chatSessions, {
     fields: [sessionAnalytics.sessionId],
     references: [chatSessions.id],
+  }),
+}));
+
+export const moodEntriesRelations = relations(moodEntries, ({ one }) => ({
+  user: one(users, {
+    fields: [moodEntries.userId],
+    references: [users.id],
   }),
 }));
 
@@ -233,3 +252,11 @@ export type ChatSessionWithMessages = ChatSession & {
 };
 
 export type InviteTherapist = z.infer<typeof inviteTherapistSchema>;
+
+// Mood tracking types
+export type MoodEntry = typeof moodEntries.$inferSelect;
+export type InsertMoodEntry = typeof moodEntries.$inferInsert;
+export const insertMoodEntrySchema = createInsertSchema(moodEntries).omit({
+  id: true,
+  createdAt: true,
+});

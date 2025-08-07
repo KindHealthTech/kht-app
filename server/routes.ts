@@ -5,7 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSMS } from "./auth-utils";
 import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
-import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema } from "@shared/schema";
+import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema, insertMoodEntrySchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -495,6 +495,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating therapist profile:", error);
       res.status(500).json({ message: "Failed to update therapist profile" });
+    }
+  });
+
+  // Mood tracking routes
+  app.post('/api/mood', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const moodData = insertMoodEntrySchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const entry = await storage.addMoodEntry(moodData);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error adding mood entry:", error);
+      res.status(500).json({ message: "Failed to add mood entry" });
+    }
+  });
+
+  app.get('/api/mood', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 30;
+      
+      const entries = await storage.getUserMoodEntries(userId, limit);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching mood entries:", error);
+      res.status(500).json({ message: "Failed to fetch mood entries" });
+    }
+  });
+
+  app.get('/api/mood/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      
+      const stats = await storage.getMoodStats(userId, days);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching mood stats:", error);
+      res.status(500).json({ message: "Failed to fetch mood stats" });
+    }
+  });
+
+  app.get('/api/mood/today', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+      
+      const entry = await storage.getMoodEntryByDate(userId, today);
+      res.json(entry || null);
+    } catch (error) {
+      console.error("Error fetching today's mood:", error);
+      res.status(500).json({ message: "Failed to fetch today's mood" });
     }
   });
 

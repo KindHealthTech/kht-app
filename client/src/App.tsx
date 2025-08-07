@@ -16,6 +16,7 @@ import TherapistChat from "@/pages/therapist-chat";
 import TherapistOnboarding from "@/pages/therapist-onboarding";
 import Admin from "@/pages/admin";
 import TherapistAdmin from "@/pages/therapist-admin";
+import MoodTracking from "@/pages/mood";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -34,6 +35,7 @@ function Router() {
           <Route path="/chat/:sessionId?" component={Chat} />
           <Route path="/history" component={History} />
           <Route path="/profile" component={Profile} />
+          <Route path="/mood" component={MoodTracking} />
           <Route path="/therapist-onboarding" component={TherapistOnboarding} />
         </>
       )}
