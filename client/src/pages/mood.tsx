@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import MoodChart from "@/components/MoodChart";
+import MoodGoals from "@/components/MoodGoals";
 
 const MOOD_OPTIONS = [
   { value: "very_sad", label: "😢 Very Sad", color: "text-red-600" },
@@ -120,11 +123,14 @@ export default function MoodTracking() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Mood Tracking</h1>
-        <p className="text-muted-foreground">
-          Track your daily mood and energy levels to better understand your mental health patterns.
-        </p>
+      <div className="mb-8 flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-bold mb-2">Mood Tracking</h1>
+          <p className="text-muted-foreground">
+            Track your daily mood and energy levels to better understand your mental health patterns.
+          </p>
+        </div>
+        <ThemeToggle />
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
@@ -247,6 +253,12 @@ export default function MoodTracking() {
               </CardContent>
             </Card>
           )}
+
+          {/* Mood Goals */}
+          <MoodGoals />
+          
+          {/* Mood Analytics */}
+          <MoodChart entries={recentEntries || []} />
 
           {/* Recent Entries */}
           {recentEntries && recentEntries.length > 0 && (

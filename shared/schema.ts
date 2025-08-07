@@ -156,6 +156,28 @@ export const moodEntriesRelations = relations(moodEntries, ({ one }) => ({
   }),
 }));
 
+// Mood goals table
+export const moodGoals = pgTable("mood_goals", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  goalType: varchar("goal_type", { length: 100 }).notNull(),
+  targetValue: varchar("target_value"),
+  currentProgress: varchar("current_progress").default("0"),
+  status: varchar("status", { enum: ["active", "completed", "paused"] }).default("active"),
+  targetDate: varchar("target_date"), // YYYY-MM-DD format
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const moodGoalsRelations = relations(moodGoals, ({ one }) => ({
+  user: one(users, {
+    fields: [moodGoals.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
@@ -175,6 +197,12 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
   createdAt: true,
 });
 
+export const insertMoodGoalSchema = createInsertSchema(moodGoals).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const inviteTherapistSchema = z.object({
   therapistName: z.string().min(1, "Therapist name is required"),
   therapistEmail: z.string().email("Valid email is required").optional(),
@@ -183,6 +211,8 @@ export const inviteTherapistSchema = z.object({
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type MoodGoal = typeof moodGoals.$inferSelect;
+export type InsertMoodGoal = typeof moodGoals.$inferInsert;
 
 // User profiles table
 export const userProfiles = pgTable("user_profiles", {

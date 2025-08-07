@@ -2,6 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Heart, MessageCircle, Shield, Clock } from "lucide-react";
 import { useLocation } from "wouter";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
@@ -12,9 +13,12 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen gradient-bg">
-      <div className="max-w-sm mx-auto bg-white shadow-2xl min-h-screen">
+      <div className="max-w-sm mx-auto bg-white dark:bg-gray-900 shadow-2xl min-h-screen">
         {/* Header */}
-        <div className="px-6 py-8 text-center">
+        <div className="px-6 py-8 text-center relative">
+          <div className="absolute top-4 right-4">
+            <ThemeToggle />
+          </div>
           <div className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4">
             <Heart className="w-8 h-8 text-white" />
           </div>

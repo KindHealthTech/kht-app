@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Heart, Settings, User, History, ArrowLeft, UserPlus, LogOut, BarChart3 } from "lucide-react";
 import { Link } from "wouter";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import ChatMessage from "@/components/ChatMessage";
 import MessageInput from "@/components/MessageInput";
 import TypingIndicator from "@/components/TypingIndicator";
@@ -241,6 +242,7 @@ export default function Chat() {
             >
               <History className="w-5 h-5" />
             </Button>
+            <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full p-0">

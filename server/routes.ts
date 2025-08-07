@@ -5,7 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSMS } from "./auth-utils";
 import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
-import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema, insertMoodEntrySchema } from "@shared/schema";
+import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema, insertMoodEntrySchema, insertMoodGoalSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -551,6 +551,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching today's mood:", error);
       res.status(500).json({ message: "Failed to fetch today's mood" });
+    }
+  });
+
+  // Mood goals routes
+  app.post('/api/mood-goals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goalData = insertMoodGoalSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const goal = await storage.addMoodGoal(goalData);
+      res.json(goal);
+    } catch (error) {
+      console.error("Error adding mood goal:", error);
+      res.status(500).json({ message: "Failed to add mood goal" });
+    }
+  });
+
+  app.get('/api/mood-goals', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goals = await storage.getUserMoodGoals(userId);
+      res.json(goals);
+    } catch (error) {
+      console.error("Error fetching mood goals:", error);
+      res.status(500).json({ message: "Failed to fetch mood goals" });
+    }
+  });
+
+  app.patch('/api/mood-goals/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goalId = req.params.id;
+      
+      // Validate that the goal belongs to the user
+      const goals = await storage.getUserMoodGoals(userId);
+      const goalExists = goals.some(goal => goal.id === goalId);
+      
+      if (!goalExists) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      
+      const updatedGoal = await storage.updateMoodGoal(goalId, req.body);
+      res.json(updatedGoal);
+    } catch (error) {
+      console.error("Error updating mood goal:", error);
+      res.status(500).json({ message: "Failed to update mood goal" });
+    }
+  });
+
+  app.delete('/api/mood-goals/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goalId = req.params.id;
+      
+      const deleted = await storage.deleteMoodGoal(goalId, userId);
+      if (!deleted) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      
+      res.json({ message: "Goal deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting mood goal:", error);
+      res.status(500).json({ message: "Failed to delete mood goal" });
     }
   });
 

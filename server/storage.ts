@@ -8,6 +8,7 @@ import {
   billingSessions,
   sessionAnalytics,
   moodEntries,
+  moodGoals,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -27,6 +28,8 @@ import {
   type InsertSessionAnalytics,
   type MoodEntry,
   type InsertMoodEntry,
+  type MoodGoal,
+  type InsertMoodGoal,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -66,6 +69,12 @@ export interface IStorage {
   getMoodEntryByDate(userId: string, date: string): Promise<MoodEntry | undefined>;
   updateMoodEntry(entryId: string, moodData: Partial<InsertMoodEntry>): Promise<MoodEntry>;
   getMoodStats(userId: string, days: number): Promise<any>;
+
+  // Mood goals operations
+  addMoodGoal(goalData: InsertMoodGoal): Promise<MoodGoal>;
+  getUserMoodGoals(userId: string): Promise<MoodGoal[]>;
+  updateMoodGoal(goalId: string, goalData: Partial<InsertMoodGoal>): Promise<MoodGoal>;
+  deleteMoodGoal(goalId: string, userId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -697,6 +706,39 @@ export class DatabaseStorage implements IStorage {
       averageMood: Math.round(avgMood * 10) / 10,
       recentEntries: entries.slice(0, 7),
     };
+  }
+
+  // Mood goals operations
+  async addMoodGoal(goalData: InsertMoodGoal): Promise<MoodGoal> {
+    const [goal] = await db
+      .insert(moodGoals)
+      .values(goalData)
+      .returning();
+    return goal;
+  }
+
+  async getUserMoodGoals(userId: string): Promise<MoodGoal[]> {
+    return await db
+      .select()
+      .from(moodGoals)
+      .where(eq(moodGoals.userId, userId))
+      .orderBy(desc(moodGoals.createdAt));
+  }
+
+  async updateMoodGoal(goalId: string, goalData: Partial<InsertMoodGoal>): Promise<MoodGoal> {
+    const [updatedGoal] = await db
+      .update(moodGoals)
+      .set({ ...goalData, updatedAt: new Date() })
+      .where(eq(moodGoals.id, goalId))
+      .returning();
+    return updatedGoal;
+  }
+
+  async deleteMoodGoal(goalId: string, userId: string): Promise<boolean> {
+    const result = await db
+      .delete(moodGoals)
+      .where(and(eq(moodGoals.id, goalId), eq(moodGoals.userId, userId)));
+    return result.rowCount > 0;
   }
 }
 
