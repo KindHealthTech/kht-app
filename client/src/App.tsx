@@ -18,6 +18,10 @@ import TherapistOnboarding from "@/pages/therapist-onboarding";
 import Admin from "@/pages/admin";
 import TherapistAdmin from "@/pages/therapist-admin";
 import MoodTracking from "@/pages/mood";
+import Journal from "@/pages/journal";
+import Habits from "@/pages/habits";
+import Breathing from "@/pages/breathing";
+import Resources from "@/pages/resources";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -37,6 +41,10 @@ function Router() {
           <Route path="/history" component={History} />
           <Route path="/profile" component={Profile} />
           <Route path="/mood" component={MoodTracking} />
+          <Route path="/journal" component={Journal} />
+          <Route path="/habits" component={Habits} />
+          <Route path="/breathing" component={Breathing} />
+          <Route path="/resources" component={Resources} />
           <Route path="/therapist-onboarding" component={TherapistOnboarding} />
         </>
       )}

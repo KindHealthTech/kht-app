@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Heart, Settings, User, History, ArrowLeft, UserPlus, LogOut, BarChart3 } from "lucide-react";
+import { Heart, Settings, User, History, ArrowLeft, UserPlus, LogOut, BarChart3, BookOpen, Target, Wind } from "lucide-react";
 import { Link } from "wouter";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import ChatMessage from "@/components/ChatMessage";
@@ -272,6 +272,34 @@ export default function Chat() {
                   <DropdownMenuItem className="cursor-pointer">
                     <BarChart3 className="mr-2 h-4 w-4" />
                     <span>Mood Tracking</span>
+                  </DropdownMenuItem>
+                </Link>
+
+                <Link href="/journal">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <BookOpen className="mr-2 h-4 w-4" />
+                    <span>Journal</span>
+                  </DropdownMenuItem>
+                </Link>
+
+                <Link href="/habits">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <Target className="mr-2 h-4 w-4" />
+                    <span>Habits</span>
+                  </DropdownMenuItem>
+                </Link>
+
+                <Link href="/breathing">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <Wind className="mr-2 h-4 w-4" />
+                    <span>Breathing</span>
+                  </DropdownMenuItem>
+                </Link>
+
+                <Link href="/resources">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <BookOpen className="mr-2 h-4 w-4" />
+                    <span>Resources</span>
                   </DropdownMenuItem>
                 </Link>
                 

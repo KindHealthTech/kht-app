@@ -171,12 +171,7 @@ export const moodGoals = pgTable("mood_goals", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const moodGoalsRelations = relations(moodGoals, ({ one }) => ({
-  user: one(users, {
-    fields: [moodGoals.userId],
-    references: [users.id],
-  }),
-}));
+
 
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -261,6 +256,144 @@ export const therapists = pgTable("therapists", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Journal entries table
+export const journalEntries = pgTable("journal_entries", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  content: text("content").notNull(),
+  mood: varchar("mood", { enum: ["very_sad", "sad", "neutral", "happy", "very_happy"] }),
+  tags: text("tags").array(), // Array of tags
+  isPrivate: boolean("is_private").default(true),
+  date: varchar("date").notNull(), // YYYY-MM-DD format
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Habit tracking table
+export const habitEntries = pgTable("habit_entries", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  habitName: varchar("habit_name", { length: 255 }).notNull(),
+  habitType: varchar("habit_type", { enum: ["daily", "weekly", "custom"] }).default("daily"),
+  description: text("description"),
+  targetFrequency: varchar("target_frequency").default("1"), // times per day/week
+  currentStreak: varchar("current_streak").default("0"),
+  longestStreak: varchar("longest_streak").default("0"),
+  isCompleted: boolean("is_completed").default(false),
+  completedAt: timestamp("completed_at"),
+  date: varchar("date").notNull(), // YYYY-MM-DD format
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Breathing exercises table
+export const breathingExercises = pgTable("breathing_exercises", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  duration: varchar("duration").notNull(), // in seconds
+  inhaleTime: varchar("inhale_time").default("4"), // seconds
+  holdTime: varchar("hold_time").default("4"), // seconds
+  exhaleTime: varchar("exhale_time").default("4"), // seconds
+  cycles: varchar("cycles").default("4"), // number of breath cycles
+  difficulty: varchar("difficulty", { enum: ["beginner", "intermediate", "advanced"] }).default("beginner"),
+  category: varchar("category", { length: 100 }).default("relaxation"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Breathing exercise sessions table
+export const breathingSessions = pgTable("breathing_sessions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  exerciseId: uuid("exercise_id").notNull().references(() => breathingExercises.id, { onDelete: "cascade" }),
+  duration: varchar("duration").notNull(), // actual duration in seconds
+  completedCycles: varchar("completed_cycles").default("0"),
+  satisfaction: varchar("satisfaction", { enum: ["1", "2", "3", "4", "5"] }), // 1-5 rating
+  notes: text("notes"),
+  date: varchar("date").notNull(), // YYYY-MM-DD format
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Wellness resources table
+export const wellnessResources = pgTable("wellness_resources", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  content: text("content").notNull(),
+  category: varchar("category", { length: 100 }).notNull(), // anxiety, depression, stress, etc.
+  resourceType: varchar("resource_type", { enum: ["article", "exercise", "video", "audio", "tool"] }).notNull(),
+  tags: text("tags").array(),
+  difficulty: varchar("difficulty", { enum: ["beginner", "intermediate", "advanced"] }).default("beginner"),
+  duration: varchar("duration"), // estimated reading/completion time
+  author: varchar("author", { length: 255 }),
+  externalUrl: varchar("external_url", { length: 500 }), // optional external link
+  isPublished: boolean("is_published").default(true),
+  viewCount: varchar("view_count").default("0"),
+  rating: varchar("rating").default("0"), // average rating
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User resource interactions table
+export const userResourceInteractions = pgTable("user_resource_interactions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  resourceId: uuid("resource_id").notNull().references(() => wellnessResources.id, { onDelete: "cascade" }),
+  interactionType: varchar("interaction_type", { enum: ["view", "like", "bookmark", "complete"] }).notNull(),
+  rating: varchar("rating", { enum: ["1", "2", "3", "4", "5"] }), // user rating
+  notes: text("notes"),
+  progress: varchar("progress").default("0"), // completion percentage
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Add the missing relations after all tables are defined
+export const moodGoalsRelations = relations(moodGoals, ({ one }) => ({
+  user: one(users, {
+    fields: [moodGoals.userId],
+    references: [users.id],
+  }),
+}));
+
+export const journalEntriesRelations = relations(journalEntries, ({ one }) => ({
+  user: one(users, {
+    fields: [journalEntries.userId],
+    references: [users.id],
+  }),
+}));
+
+export const habitEntriesRelations = relations(habitEntries, ({ one }) => ({
+  user: one(users, {
+    fields: [habitEntries.userId],
+    references: [users.id],
+  }),
+}));
+
+export const breathingSessionsRelations = relations(breathingSessions, ({ one }) => ({
+  user: one(users, {
+    fields: [breathingSessions.userId],
+    references: [users.id],
+  }),
+  exercise: one(breathingExercises, {
+    fields: [breathingSessions.exerciseId],
+    references: [breathingExercises.id],
+  }),
+}));
+
+export const userResourceInteractionsRelations = relations(userResourceInteractions, ({ one }) => ({
+  user: one(users, {
+    fields: [userResourceInteractions.userId],
+    references: [users.id],
+  }),
+  resource: one(wellnessResources, {
+    fields: [userResourceInteractions.resourceId],
+    references: [wellnessResources.id],
+  }),
+}));
+
+// All types at the end after tables are defined
 export type Therapist = typeof therapists.$inferSelect;
 export type InsertTherapist = typeof therapists.$inferInsert;
 export type UserProfile = typeof userProfiles.$inferSelect;
@@ -282,6 +415,50 @@ export type ChatSessionWithMessages = ChatSession & {
 };
 
 export type InviteTherapist = z.infer<typeof inviteTherapistSchema>;
+
+// New wellness feature types
+export type JournalEntry = typeof journalEntries.$inferSelect;
+export type InsertJournalEntry = typeof journalEntries.$inferInsert;
+export type HabitEntry = typeof habitEntries.$inferSelect;
+export type InsertHabitEntry = typeof habitEntries.$inferInsert;
+export type BreathingExercise = typeof breathingExercises.$inferSelect;
+export type InsertBreathingExercise = typeof breathingExercises.$inferInsert;
+export type BreathingSession = typeof breathingSessions.$inferSelect;
+export type InsertBreathingSession = typeof breathingSessions.$inferInsert;
+export type WellnessResource = typeof wellnessResources.$inferSelect;
+export type InsertWellnessResource = typeof wellnessResources.$inferInsert;
+export type UserResourceInteraction = typeof userResourceInteractions.$inferSelect;
+export type InsertUserResourceInteraction = typeof userResourceInteractions.$inferInsert;
+
+// Insert schemas for new features
+export const insertJournalEntrySchema = createInsertSchema(journalEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertHabitEntrySchema = createInsertSchema(habitEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBreathingSessionSchema = createInsertSchema(breathingSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWellnessResourceSchema = createInsertSchema(wellnessResources).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserResourceInteractionSchema = createInsertSchema(userResourceInteractions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
 
 // Mood tracking types
 export type MoodEntry = typeof moodEntries.$inferSelect;

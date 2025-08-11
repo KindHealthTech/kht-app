@@ -9,6 +9,12 @@ import {
   sessionAnalytics,
   moodEntries,
   moodGoals,
+  journalEntries,
+  habitEntries,
+  breathingExercises,
+  breathingSessions,
+  wellnessResources,
+  userResourceInteractions,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -30,6 +36,18 @@ import {
   type InsertMoodEntry,
   type MoodGoal,
   type InsertMoodGoal,
+  type JournalEntry,
+  type InsertJournalEntry,
+  type HabitEntry,
+  type InsertHabitEntry,
+  type BreathingExercise,
+  type InsertBreathingExercise,
+  type BreathingSession,
+  type InsertBreathingSession,
+  type WellnessResource,
+  type InsertWellnessResource,
+  type UserResourceInteraction,
+  type InsertUserResourceInteraction,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -73,6 +91,32 @@ export interface IStorage {
   // Mood goals operations
   addMoodGoal(goalData: InsertMoodGoal): Promise<MoodGoal>;
   getUserMoodGoals(userId: string): Promise<MoodGoal[]>;
+
+  // Journal operations
+  addJournalEntry(entryData: InsertJournalEntry): Promise<JournalEntry>;
+  getUserJournalEntries(userId: string, limit?: number): Promise<JournalEntry[]>;
+  getJournalEntry(entryId: string, userId: string): Promise<JournalEntry | undefined>;
+  updateJournalEntry(entryId: string, userId: string, data: Partial<InsertJournalEntry>): Promise<JournalEntry>;
+  deleteJournalEntry(entryId: string, userId: string): Promise<void>;
+
+  // Habit tracking operations
+  addHabitEntry(habitData: InsertHabitEntry): Promise<HabitEntry>;
+  getUserHabitEntries(userId: string): Promise<HabitEntry[]>;
+  updateHabitEntry(entryId: string, userId: string, data: Partial<InsertHabitEntry>): Promise<HabitEntry>;
+  getHabitsByDate(userId: string, date: string): Promise<HabitEntry[]>;
+  updateHabitStreak(habitId: string, userId: string, streakData: { currentStreak: string, longestStreak: string }): Promise<void>;
+
+  // Breathing exercises operations
+  getBreathingExercises(): Promise<BreathingExercise[]>;
+  getBreathingExercise(exerciseId: string): Promise<BreathingExercise | undefined>;
+  addBreathingSession(sessionData: InsertBreathingSession): Promise<BreathingSession>;
+  getUserBreathingSessions(userId: string, limit?: number): Promise<BreathingSession[]>;
+
+  // Wellness resources operations
+  getWellnessResources(category?: string, limit?: number): Promise<WellnessResource[]>;
+  getWellnessResource(resourceId: string): Promise<WellnessResource | undefined>;
+  addUserResourceInteraction(interactionData: InsertUserResourceInteraction): Promise<UserResourceInteraction>;
+  getUserResourceInteractions(userId: string, resourceId?: string): Promise<UserResourceInteraction[]>;
   updateMoodGoal(goalId: string, goalData: Partial<InsertMoodGoal>): Promise<MoodGoal>;
   deleteMoodGoal(goalId: string, userId: string): Promise<boolean>;
 }
@@ -739,6 +783,190 @@ export class DatabaseStorage implements IStorage {
       .delete(moodGoals)
       .where(and(eq(moodGoals.id, goalId), eq(moodGoals.userId, userId)));
     return result.rowCount > 0;
+  }
+
+  // Journal operations
+  async addJournalEntry(entryData: InsertJournalEntry): Promise<JournalEntry> {
+    const [entry] = await db
+      .insert(journalEntries)
+      .values(entryData)
+      .returning();
+    return entry;
+  }
+
+  async getUserJournalEntries(userId: string, limit = 20): Promise<JournalEntry[]> {
+    return await db
+      .select()
+      .from(journalEntries)
+      .where(eq(journalEntries.userId, userId))
+      .orderBy(desc(journalEntries.date))
+      .limit(limit);
+  }
+
+  async getJournalEntry(entryId: string, userId: string): Promise<JournalEntry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(journalEntries)
+      .where(and(eq(journalEntries.id, entryId), eq(journalEntries.userId, userId)));
+    return entry;
+  }
+
+  async updateJournalEntry(entryId: string, userId: string, data: Partial<InsertJournalEntry>): Promise<JournalEntry> {
+    const [entry] = await db
+      .update(journalEntries)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(journalEntries.id, entryId), eq(journalEntries.userId, userId)))
+      .returning();
+    return entry;
+  }
+
+  async deleteJournalEntry(entryId: string, userId: string): Promise<void> {
+    await db.delete(journalEntries)
+      .where(and(eq(journalEntries.id, entryId), eq(journalEntries.userId, userId)));
+  }
+
+  // Habit tracking operations
+  async addHabitEntry(habitData: InsertHabitEntry): Promise<HabitEntry> {
+    const [habit] = await db
+      .insert(habitEntries)
+      .values(habitData)
+      .returning();
+    return habit;
+  }
+
+  async getUserHabitEntries(userId: string): Promise<HabitEntry[]> {
+    return await db
+      .select()
+      .from(habitEntries)
+      .where(eq(habitEntries.userId, userId))
+      .orderBy(desc(habitEntries.createdAt));
+  }
+
+  async updateHabitEntry(entryId: string, userId: string, data: Partial<InsertHabitEntry>): Promise<HabitEntry> {
+    const [habit] = await db
+      .update(habitEntries)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(habitEntries.id, entryId), eq(habitEntries.userId, userId)))
+      .returning();
+    return habit;
+  }
+
+  async getHabitsByDate(userId: string, date: string): Promise<HabitEntry[]> {
+    return await db
+      .select()
+      .from(habitEntries)
+      .where(and(eq(habitEntries.userId, userId), eq(habitEntries.date, date)));
+  }
+
+  async updateHabitStreak(habitId: string, userId: string, streakData: { currentStreak: string, longestStreak: string }): Promise<void> {
+    await db
+      .update(habitEntries)
+      .set({
+        currentStreak: streakData.currentStreak,
+        longestStreak: streakData.longestStreak,
+        updatedAt: new Date()
+      })
+      .where(and(eq(habitEntries.id, habitId), eq(habitEntries.userId, userId)));
+  }
+
+  // Breathing exercises operations
+  async getBreathingExercises(): Promise<BreathingExercise[]> {
+    return await db
+      .select()
+      .from(breathingExercises)
+      .where(eq(breathingExercises.isActive, true))
+      .orderBy(breathingExercises.difficulty, breathingExercises.name);
+  }
+
+  async getBreathingExercise(exerciseId: string): Promise<BreathingExercise | undefined> {
+    const [exercise] = await db
+      .select()
+      .from(breathingExercises)
+      .where(eq(breathingExercises.id, exerciseId));
+    return exercise;
+  }
+
+  async addBreathingSession(sessionData: InsertBreathingSession): Promise<BreathingSession> {
+    const [session] = await db
+      .insert(breathingSessions)
+      .values(sessionData)
+      .returning();
+    return session;
+  }
+
+  async getUserBreathingSessions(userId: string, limit = 20): Promise<BreathingSession[]> {
+    return await db
+      .select()
+      .from(breathingSessions)
+      .where(eq(breathingSessions.userId, userId))
+      .orderBy(desc(breathingSessions.createdAt))
+      .limit(limit);
+  }
+
+  // Wellness resources operations
+  async getWellnessResources(category?: string, limit = 50): Promise<WellnessResource[]> {
+    let query = db
+      .select()
+      .from(wellnessResources)
+      .where(eq(wellnessResources.isPublished, true));
+
+    if (category) {
+      query = query.where(eq(wellnessResources.category, category));
+    }
+
+    return await query
+      .orderBy(desc(wellnessResources.rating), desc(wellnessResources.createdAt))
+      .limit(limit);
+  }
+
+  async getWellnessResource(resourceId: string): Promise<WellnessResource | undefined> {
+    const [resource] = await db
+      .select()
+      .from(wellnessResources)
+      .where(eq(wellnessResources.id, resourceId));
+    
+    // Increment view count
+    if (resource) {
+      await db
+        .update(wellnessResources)
+        .set({ 
+          viewCount: String(parseInt(resource.viewCount) + 1),
+          updatedAt: new Date()
+        })
+        .where(eq(wellnessResources.id, resourceId));
+    }
+    
+    return resource;
+  }
+
+  async addUserResourceInteraction(interactionData: InsertUserResourceInteraction): Promise<UserResourceInteraction> {
+    const [interaction] = await db
+      .insert(userResourceInteractions)
+      .values(interactionData)
+      .onConflictDoUpdate({
+        target: [userResourceInteractions.userId, userResourceInteractions.resourceId, userResourceInteractions.interactionType],
+        set: {
+          rating: interactionData.rating,
+          notes: interactionData.notes,
+          progress: interactionData.progress,
+          updatedAt: new Date()
+        }
+      })
+      .returning();
+    return interaction;
+  }
+
+  async getUserResourceInteractions(userId: string, resourceId?: string): Promise<UserResourceInteraction[]> {
+    let query = db
+      .select()
+      .from(userResourceInteractions)
+      .where(eq(userResourceInteractions.userId, userId));
+
+    if (resourceId) {
+      query = query.where(eq(userResourceInteractions.resourceId, resourceId));
+    }
+
+    return await query.orderBy(desc(userResourceInteractions.createdAt));
   }
 }
 

@@ -5,7 +5,17 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSMS } from "./auth-utils";
 import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
-import { insertChatSessionSchema, insertMessageSchema, inviteTherapistSchema, insertMoodEntrySchema, insertMoodGoalSchema } from "@shared/schema";
+import { 
+  insertChatSessionSchema, 
+  insertMessageSchema, 
+  inviteTherapistSchema, 
+  insertMoodEntrySchema, 
+  insertMoodGoalSchema,
+  insertJournalEntrySchema,
+  insertHabitEntrySchema,
+  insertBreathingSessionSchema,
+  insertUserResourceInteractionSchema
+} from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -1051,6 +1061,258 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating therapist banking:", error);
       res.status(500).json({ message: "Failed to update banking info" });
+    }
+  });
+
+  // Journal API routes
+  app.post('/api/journal/entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entryData = insertJournalEntrySchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const entry = await storage.addJournalEntry(entryData);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating journal entry:", error);
+      res.status(500).json({ message: "Failed to create journal entry" });
+    }
+  });
+
+  app.get('/api/journal/entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const entries = await storage.getUserJournalEntries(userId, limit);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching journal entries:", error);
+      res.status(500).json({ message: "Failed to fetch journal entries" });
+    }
+  });
+
+  app.get('/api/journal/entries/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entryId = req.params.id;
+      
+      const entry = await storage.getJournalEntry(entryId, userId);
+      if (!entry) {
+        return res.status(404).json({ message: "Journal entry not found" });
+      }
+      
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching journal entry:", error);
+      res.status(500).json({ message: "Failed to fetch journal entry" });
+    }
+  });
+
+  app.put('/api/journal/entries/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entryId = req.params.id;
+      
+      const entry = await storage.updateJournalEntry(entryId, userId, req.body);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error updating journal entry:", error);
+      res.status(500).json({ message: "Failed to update journal entry" });
+    }
+  });
+
+  app.delete('/api/journal/entries/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entryId = req.params.id;
+      
+      await storage.deleteJournalEntry(entryId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting journal entry:", error);
+      res.status(500).json({ message: "Failed to delete journal entry" });
+    }
+  });
+
+  // Habits API routes
+  app.post('/api/habits/entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const habitData = insertHabitEntrySchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const habit = await storage.addHabitEntry(habitData);
+      res.json(habit);
+    } catch (error) {
+      console.error("Error creating habit entry:", error);
+      res.status(500).json({ message: "Failed to create habit entry" });
+    }
+  });
+
+  app.get('/api/habits/entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const habits = await storage.getUserHabitEntries(userId);
+      res.json(habits);
+    } catch (error) {
+      console.error("Error fetching habit entries:", error);
+      res.status(500).json({ message: "Failed to fetch habit entries" });
+    }
+  });
+
+  app.get('/api/habits/entries/date/:date', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const date = req.params.date;
+      
+      const habits = await storage.getHabitsByDate(userId, date);
+      res.json(habits);
+    } catch (error) {
+      console.error("Error fetching habits by date:", error);
+      res.status(500).json({ message: "Failed to fetch habits by date" });
+    }
+  });
+
+  app.put('/api/habits/entries/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entryId = req.params.id;
+      
+      const habit = await storage.updateHabitEntry(entryId, userId, req.body);
+      res.json(habit);
+    } catch (error) {
+      console.error("Error updating habit entry:", error);
+      res.status(500).json({ message: "Failed to update habit entry" });
+    }
+  });
+
+  app.put('/api/habits/entries/:id/streak', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const habitId = req.params.id;
+      const { currentStreak, longestStreak } = req.body;
+      
+      await storage.updateHabitStreak(habitId, userId, { currentStreak, longestStreak });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating habit streak:", error);
+      res.status(500).json({ message: "Failed to update habit streak" });
+    }
+  });
+
+  // Breathing exercises API routes
+  app.get('/api/breathing/exercises', async (req, res) => {
+    try {
+      const exercises = await storage.getBreathingExercises();
+      res.json(exercises);
+    } catch (error) {
+      console.error("Error fetching breathing exercises:", error);
+      res.status(500).json({ message: "Failed to fetch breathing exercises" });
+    }
+  });
+
+  app.get('/api/breathing/exercises/:id', async (req, res) => {
+    try {
+      const exerciseId = req.params.id;
+      const exercise = await storage.getBreathingExercise(exerciseId);
+      
+      if (!exercise) {
+        return res.status(404).json({ message: "Breathing exercise not found" });
+      }
+      
+      res.json(exercise);
+    } catch (error) {
+      console.error("Error fetching breathing exercise:", error);
+      res.status(500).json({ message: "Failed to fetch breathing exercise" });
+    }
+  });
+
+  app.post('/api/breathing/sessions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sessionData = insertBreathingSessionSchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const session = await storage.addBreathingSession(sessionData);
+      res.json(session);
+    } catch (error) {
+      console.error("Error creating breathing session:", error);
+      res.status(500).json({ message: "Failed to create breathing session" });
+    }
+  });
+
+  app.get('/api/breathing/sessions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const sessions = await storage.getUserBreathingSessions(userId, limit);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching breathing sessions:", error);
+      res.status(500).json({ message: "Failed to fetch breathing sessions" });
+    }
+  });
+
+  // Wellness resources API routes
+  app.get('/api/wellness/resources', async (req, res) => {
+    try {
+      const category = req.query.category as string | undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const resources = await storage.getWellnessResources(category, limit);
+      res.json(resources);
+    } catch (error) {
+      console.error("Error fetching wellness resources:", error);
+      res.status(500).json({ message: "Failed to fetch wellness resources" });
+    }
+  });
+
+  app.get('/api/wellness/resources/:id', async (req, res) => {
+    try {
+      const resourceId = req.params.id;
+      const resource = await storage.getWellnessResource(resourceId);
+      
+      if (!resource) {
+        return res.status(404).json({ message: "Wellness resource not found" });
+      }
+      
+      res.json(resource);
+    } catch (error) {
+      console.error("Error fetching wellness resource:", error);
+      res.status(500).json({ message: "Failed to fetch wellness resource" });
+    }
+  });
+
+  app.post('/api/wellness/interactions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const interactionData = insertUserResourceInteractionSchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const interaction = await storage.addUserResourceInteraction(interactionData);
+      res.json(interaction);
+    } catch (error) {
+      console.error("Error creating resource interaction:", error);
+      res.status(500).json({ message: "Failed to create resource interaction" });
+    }
+  });
+
+  app.get('/api/wellness/interactions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const resourceId = req.query.resourceId as string | undefined;
+      const interactions = await storage.getUserResourceInteractions(userId, resourceId);
+      res.json(interactions);
+    } catch (error) {
+      console.error("Error fetching resource interactions:", error);
+      res.status(500).json({ message: "Failed to fetch resource interactions" });
     }
   });
 
