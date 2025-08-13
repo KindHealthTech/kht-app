@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { hashPassword, verifyPassword, sendVerificationEmail, sendVerificationSMS } from "./auth-utils";
 import { z } from "zod";
 import { generateTherapeuticResponse, generateSessionTitle } from "./openai";
+import Stripe from "stripe";
 import { 
   insertChatSessionSchema, 
   insertMessageSchema, 
@@ -14,8 +15,17 @@ import {
   insertJournalEntrySchema,
   insertHabitEntrySchema,
   insertBreathingSessionSchema,
-  insertUserResourceInteractionSchema
+  insertUserResourceInteractionSchema,
+  insertPaymentTransactionSchema
 } from "@shared/schema";
+
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: "2023-10-16",
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -1313,6 +1323,247 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching resource interactions:", error);
       res.status(500).json({ message: "Failed to fetch resource interactions" });
+    }
+  });
+
+  // Stripe payment routes
+  app.post("/api/payments/create-payment-intent", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { amount, sessionId, therapistUserId } = req.body;
+
+      if (!amount || !sessionId) {
+        return res.status(400).json({ message: "Amount and session ID are required" });
+      }
+
+      // Create Stripe payment intent
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: Math.round(amount * 100), // Convert to cents
+        currency: "usd",
+        metadata: {
+          userId,
+          sessionId,
+          therapistUserId: therapistUserId || "",
+        },
+      });
+
+      // Create payment transaction record
+      const transactionData = insertPaymentTransactionSchema.parse({
+        userId,
+        sessionId,
+        therapistUserId,
+        stripePaymentIntentId: paymentIntent.id,
+        amount: String(amount),
+        currency: "usd",
+        status: "pending",
+        description: `Therapy session payment`,
+      });
+
+      await storage.createPaymentTransaction(transactionData);
+
+      res.json({ 
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id
+      });
+    } catch (error: any) {
+      console.error("Error creating payment intent:", error);
+      res.status(500).json({ message: "Error creating payment intent: " + error.message });
+    }
+  });
+
+  // Handle Stripe webhook events
+  app.post("/api/payments/webhook", async (req, res) => {
+    const sig = req.headers['stripe-signature'];
+    let event;
+
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig!, process.env.STRIPE_WEBHOOK_SECRET!);
+    } catch (err: any) {
+      console.error(`Webhook signature verification failed: ${err.message}`);
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
+
+    try {
+      switch (event.type) {
+        case 'payment_intent.succeeded':
+          const paymentIntent = event.data.object;
+          
+          // Update payment transaction status
+          const transaction = await storage.getPaymentTransactionByStripeId(paymentIntent.id);
+          if (transaction) {
+            await storage.updatePaymentTransaction(transaction.id, {
+              status: "completed",
+              processedAt: new Date(),
+            });
+
+            // Create therapist payout if needed
+            if (transaction.therapistUserId) {
+              const therapistAmount = parseFloat(transaction.amount) * 0.8; // 80% to therapist
+              await storage.createTherapistPayout({
+                therapistUserId: transaction.therapistUserId,
+                paymentTransactionId: transaction.id,
+                amount: String(therapistAmount),
+                currency: transaction.currency,
+                status: "pending",
+              });
+            }
+          }
+          break;
+
+        case 'payment_intent.payment_failed':
+          const failedPayment = event.data.object;
+          
+          // Update payment transaction status
+          const failedTransaction = await storage.getPaymentTransactionByStripeId(failedPayment.id);
+          if (failedTransaction) {
+            await storage.updatePaymentTransaction(failedTransaction.id, {
+              status: "failed",
+              processedAt: new Date(),
+            });
+          }
+          break;
+
+        default:
+          console.log(`Unhandled event type ${event.type}`);
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Error processing webhook:", error);
+      res.status(500).json({ message: "Error processing webhook" });
+    }
+  });
+
+  // Therapist setup Stripe Connect account
+  app.post("/api/payments/setup-therapist-account", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Create Stripe Connect account for therapist
+      const account = await stripe.accounts.create({
+        type: 'express',
+        country: 'US',
+        email: user.email || undefined,
+        capabilities: {
+          card_payments: { requested: true },
+          transfers: { requested: true },
+        },
+        business_type: 'individual',
+      });
+
+      // Update user with Stripe account ID
+      await storage.updateStripeAccountId(userId, account.id);
+
+      // Create account link for onboarding
+      const accountLink = await stripe.accountLinks.create({
+        account: account.id,
+        refresh_url: `${req.protocol}://${req.hostname}/api/payments/setup-therapist-account`,
+        return_url: `${req.protocol}://${req.hostname}/therapist-admin`,
+        type: 'account_onboarding',
+      });
+
+      res.json({ accountLinkUrl: accountLink.url });
+    } catch (error: any) {
+      console.error("Error setting up therapist account:", error);
+      res.status(500).json({ message: "Error setting up account: " + error.message });
+    }
+  });
+
+  // Get therapist payment transactions
+  app.get("/api/payments/therapist-transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transactions = await storage.getTherapistPaymentTransactions(userId);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching therapist transactions:", error);
+      res.status(500).json({ message: "Failed to fetch transactions" });
+    }
+  });
+
+  // Get user payment transactions
+  app.get("/api/payments/user-transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transactions = await storage.getUserPaymentTransactions(userId);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching user transactions:", error);
+      res.status(500).json({ message: "Failed to fetch transactions" });
+    }
+  });
+
+  // Get therapist payouts
+  app.get("/api/payments/therapist-payouts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const payouts = await storage.getTherapistPayouts(userId);
+      res.json(payouts);
+    } catch (error) {
+      console.error("Error fetching therapist payouts:", error);
+      res.status(500).json({ message: "Failed to fetch payouts" });
+    }
+  });
+
+  // Admin: Process pending payouts
+  app.post("/api/admin/payments/process-payouts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (user?.role !== "admin") {
+        return res.status(403).json({ message: "Forbidden: Admin access required" });
+      }
+
+      const pendingPayouts = await storage.getPendingPayouts();
+      const processedPayouts = [];
+
+      for (const payout of pendingPayouts) {
+        try {
+          // Get therapist's Stripe account
+          const therapist = await storage.getUser(payout.therapistUserId);
+          if (!therapist?.stripeAccountId) {
+            console.error(`Therapist ${payout.therapistUserId} doesn't have Stripe account`);
+            continue;
+          }
+
+          // Create Stripe transfer
+          const transfer = await stripe.transfers.create({
+            amount: Math.round(parseFloat(payout.amount) * 100), // Convert to cents
+            currency: payout.currency,
+            destination: therapist.stripeAccountId,
+          });
+
+          // Update payout status
+          await storage.updateTherapistPayout(payout.id, {
+            status: "completed",
+            stripeTransferId: transfer.id,
+            processedAt: new Date(),
+          });
+
+          processedPayouts.push({
+            payoutId: payout.id,
+            transferId: transfer.id,
+            amount: payout.amount,
+          });
+        } catch (error) {
+          console.error(`Error processing payout ${payout.id}:`, error);
+          await storage.updateTherapistPayout(payout.id, {
+            status: "failed",
+            processedAt: new Date(),
+          });
+        }
+      }
+
+      res.json({ processedPayouts });
+    } catch (error) {
+      console.error("Error processing payouts:", error);
+      res.status(500).json({ message: "Failed to process payouts" });
     }
   });
 

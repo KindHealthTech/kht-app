@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Heart, MessageCircle, History, User, Settings, LogOut } from "lucide-react";
+import { Heart, MessageCircle, History, User, Settings, LogOut, CreditCard } from "lucide-react";
 
 export function Navigation() {
   const { user, isAuthenticated } = useAuth();
@@ -22,6 +22,7 @@ export function Navigation() {
   const navItems = [
     { href: "/", label: "Chat", icon: MessageCircle },
     { href: "/history", label: "History", icon: History },
+    { href: "/payments", label: "Payments", icon: CreditCard },
   ];
 
   return (

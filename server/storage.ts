@@ -15,6 +15,8 @@ import {
   breathingSessions,
   wellnessResources,
   userResourceInteractions,
+  paymentTransactions,
+  therapistPayouts,
   type User,
   type UpsertUser,
   type ChatSession,
@@ -48,6 +50,10 @@ import {
   type InsertWellnessResource,
   type UserResourceInteraction,
   type InsertUserResourceInteraction,
+  type PaymentTransaction,
+  type InsertPaymentTransaction,
+  type TherapistPayout,
+  type InsertTherapistPayout,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -119,6 +125,22 @@ export interface IStorage {
   getUserResourceInteractions(userId: string, resourceId?: string): Promise<UserResourceInteraction[]>;
   updateMoodGoal(goalId: string, goalData: Partial<InsertMoodGoal>): Promise<MoodGoal>;
   deleteMoodGoal(goalId: string, userId: string): Promise<boolean>;
+
+  // Payment operations
+  updateStripeCustomerId(userId: string, customerId: string): Promise<User>;
+  updateStripeAccountId(userId: string, accountId: string): Promise<User>;
+  createPaymentTransaction(transactionData: InsertPaymentTransaction): Promise<PaymentTransaction>;
+  updatePaymentTransaction(transactionId: string, data: Partial<InsertPaymentTransaction>): Promise<PaymentTransaction>;
+  getPaymentTransaction(transactionId: string): Promise<PaymentTransaction | undefined>;
+  getPaymentTransactionByStripeId(stripePaymentIntentId: string): Promise<PaymentTransaction | undefined>;
+  getUserPaymentTransactions(userId: string): Promise<PaymentTransaction[]>;
+  getTherapistPaymentTransactions(therapistUserId: string): Promise<PaymentTransaction[]>;
+  
+  // Therapist payout operations
+  createTherapistPayout(payoutData: InsertTherapistPayout): Promise<TherapistPayout>;
+  updateTherapistPayout(payoutId: string, data: Partial<InsertTherapistPayout>): Promise<TherapistPayout>;
+  getTherapistPayouts(therapistUserId: string): Promise<TherapistPayout[]>;
+  getPendingPayouts(): Promise<TherapistPayout[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -967,6 +989,108 @@ export class DatabaseStorage implements IStorage {
     }
 
     return await query.orderBy(desc(userResourceInteractions.createdAt));
+  }
+
+  // Payment operations
+  async updateStripeCustomerId(userId: string, customerId: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ stripeCustomerId: customerId, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async updateStripeAccountId(userId: string, accountId: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ stripeAccountId: accountId, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async createPaymentTransaction(transactionData: InsertPaymentTransaction): Promise<PaymentTransaction> {
+    const [transaction] = await db
+      .insert(paymentTransactions)
+      .values(transactionData)
+      .returning();
+    return transaction;
+  }
+
+  async updatePaymentTransaction(transactionId: string, data: Partial<InsertPaymentTransaction>): Promise<PaymentTransaction> {
+    const [transaction] = await db
+      .update(paymentTransactions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(paymentTransactions.id, transactionId))
+      .returning();
+    return transaction;
+  }
+
+  async getPaymentTransaction(transactionId: string): Promise<PaymentTransaction | undefined> {
+    const [transaction] = await db
+      .select()
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.id, transactionId));
+    return transaction;
+  }
+
+  async getPaymentTransactionByStripeId(stripePaymentIntentId: string): Promise<PaymentTransaction | undefined> {
+    const [transaction] = await db
+      .select()
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.stripePaymentIntentId, stripePaymentIntentId));
+    return transaction;
+  }
+
+  async getUserPaymentTransactions(userId: string): Promise<PaymentTransaction[]> {
+    return await db
+      .select()
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.userId, userId))
+      .orderBy(desc(paymentTransactions.createdAt));
+  }
+
+  async getTherapistPaymentTransactions(therapistUserId: string): Promise<PaymentTransaction[]> {
+    return await db
+      .select()
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.therapistUserId, therapistUserId))
+      .orderBy(desc(paymentTransactions.createdAt));
+  }
+
+  // Therapist payout operations
+  async createTherapistPayout(payoutData: InsertTherapistPayout): Promise<TherapistPayout> {
+    const [payout] = await db
+      .insert(therapistPayouts)
+      .values(payoutData)
+      .returning();
+    return payout;
+  }
+
+  async updateTherapistPayout(payoutId: string, data: Partial<InsertTherapistPayout>): Promise<TherapistPayout> {
+    const [payout] = await db
+      .update(therapistPayouts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(therapistPayouts.id, payoutId))
+      .returning();
+    return payout;
+  }
+
+  async getTherapistPayouts(therapistUserId: string): Promise<TherapistPayout[]> {
+    return await db
+      .select()
+      .from(therapistPayouts)
+      .where(eq(therapistPayouts.therapistUserId, therapistUserId))
+      .orderBy(desc(therapistPayouts.createdAt));
+  }
+
+  async getPendingPayouts(): Promise<TherapistPayout[]> {
+    return await db
+      .select()
+      .from(therapistPayouts)
+      .where(eq(therapistPayouts.status, "pending"))
+      .orderBy(desc(therapistPayouts.createdAt));
   }
 }
 

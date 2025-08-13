@@ -22,6 +22,8 @@ import Journal from "@/pages/journal";
 import Habits from "@/pages/habits";
 import Breathing from "@/pages/breathing";
 import Resources from "@/pages/resources";
+import Payments from "@/pages/payments";
+import TherapistPaymentSettings from "@/pages/therapist-payment-settings";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -45,11 +47,13 @@ function Router() {
           <Route path="/habits" component={Habits} />
           <Route path="/breathing" component={Breathing} />
           <Route path="/resources" component={Resources} />
+          <Route path="/payments" component={Payments} />
           <Route path="/therapist-onboarding" component={TherapistOnboarding} />
         </>
       )}
       <Route path="/admin" component={Admin} />
       <Route path="/therapist-admin" component={TherapistAdmin} />
+      <Route path="/therapist-payment-settings" component={TherapistPaymentSettings} />
       <Route path="/join/:token" component={TherapistJoin} />
       <Route path="/therapist-chat/:sessionId" component={TherapistChat} />
       <Route component={NotFound} />

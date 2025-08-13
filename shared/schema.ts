@@ -36,6 +36,8 @@ export const users = pgTable("users", {
   isVerified: boolean("is_verified").default(false),
   authType: varchar("auth_type", { enum: ["replit", "email", "phone"] }).default("replit"),
   role: varchar("role", { enum: ["user", "admin"] }).default("user"),
+  stripeCustomerId: varchar("stripe_customer_id"),
+  stripeAccountId: varchar("stripe_account_id"), // For therapist Connect accounts
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -349,6 +351,41 @@ export const userResourceInteractions = pgTable("user_resource_interactions", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Payment transactions table
+export const paymentTransactions = pgTable("payment_transactions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  therapistUserId: varchar("therapist_user_id").references(() => users.id, { onDelete: "cascade" }),
+  sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "cascade" }),
+  stripePaymentIntentId: varchar("stripe_payment_intent_id").unique(),
+  amount: varchar("amount").notNull(), // in cents
+  currency: varchar("currency").default("usd"),
+  therapistPayout: varchar("therapist_payout"), // amount for therapist in cents
+  platformFee: varchar("platform_fee"), // platform commission in cents
+  status: varchar("status", { enum: ["pending", "processing", "succeeded", "failed", "canceled"] }).default("pending"),
+  paymentMethod: varchar("payment_method"),
+  description: text("description"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Therapist payout tracking table
+export const therapistPayouts = pgTable("therapist_payouts", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  therapistUserId: varchar("therapist_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  stripeTransferId: varchar("stripe_transfer_id").unique(),
+  amount: varchar("amount").notNull(), // in cents
+  currency: varchar("currency").default("usd"),
+  sessionIds: text("session_ids").array(), // sessions included in this payout
+  payoutPeriodStart: timestamp("payout_period_start"),
+  payoutPeriodEnd: timestamp("payout_period_end"),
+  status: varchar("status", { enum: ["pending", "processing", "paid", "failed"] }).default("pending"),
+  failureReason: text("failure_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Add the missing relations after all tables are defined
 export const moodGoalsRelations = relations(moodGoals, ({ one }) => ({
   user: one(users, {
@@ -466,4 +503,22 @@ export type InsertMoodEntry = typeof moodEntries.$inferInsert;
 export const insertMoodEntrySchema = createInsertSchema(moodEntries).omit({
   id: true,
   createdAt: true,
+});
+
+// Payment and payout types
+export type PaymentTransaction = typeof paymentTransactions.$inferSelect;
+export type InsertPaymentTransaction = typeof paymentTransactions.$inferInsert;
+export type TherapistPayout = typeof therapistPayouts.$inferSelect;
+export type InsertTherapistPayout = typeof therapistPayouts.$inferInsert;
+
+export const insertPaymentTransactionSchema = createInsertSchema(paymentTransactions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTherapistPayoutSchema = createInsertSchema(therapistPayouts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
